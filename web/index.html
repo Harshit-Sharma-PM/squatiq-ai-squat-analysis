@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101512" />
+  <meta name="description" content="SquatIQ — private, browser-based squat video analysis." />
+  <title>SquatIQ — Squat analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="#"><span class="brand-mark">S</span><span>Squat<span class="brand-iq">IQ</span></span></a>
+      <div class="top-meta"><span class="live-dot"></span> BROWSER-BASED ANALYSIS <span class="version">BETA 0.1</span></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">YOUR FORM, UNDER THE LENS</p>
+        <h1>Make every rep<br><em>count.</em></h1>
+        <p class="intro-copy">Upload a side-view squat video. SquatIQ maps your movement, estimates joint angles and highlights patterns worth reviewing.</p>
+      </section>
+
+      <section class="workspace">
+        <div class="video-panel panel">
+          <div class="panel-heading"><div><span class="step">01</span><h2>Movement capture</h2></div><span class="privacy"><span>●</span> STAYS ON THIS DEVICE</span></div>
+          <div class="stage" id="stage">
+            <div class="empty-state" id="emptyState">
+              <div class="upload-icon">↑</div>
+              <h3>Drop your squat video here</h3>
+              <p>MP4, MOV or WebM · Side view recommended</p>
+              <label class="upload-button" for="videoInput">Choose video</label>
+              <input id="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" />
+            </div>
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="stage-hud" id="stageHud" hidden><span id="poseStatus">POSE DETECTION READY</span><span id="frameClock">00:00</span></div>
+          </div>
+          <div class="video-controls">
+            <div class="file-info"><span class="file-dot"></span><span id="fileName">No video selected</span></div>
+            <div class="actions"><button class="button secondary" id="resetBtn" disabled>Reset</button><button class="button primary" id="analyzeBtn" disabled>Analyze movement <span>↗</span></button></div>
+          </div>
+          <div class="progress-track" id="progressTrack" hidden><div id="progressBar"></div></div>
+          <p class="status-line" id="statusLine" role="status">Choose a video to begin. For best results, keep your full body visible throughout the clip.</p>
+        </div>
+
+        <aside class="insights">
+          <div class="panel score-panel">
+            <div class="panel-heading"><div><span class="step">02</span><h2>Session snapshot</h2></div><span class="muted-tag">LIVE</span></div>
+            <div class="rep-display"><div><span class="metric-label">REPS DETECTED</span><div class="rep-number" id="repCount">—<small> reps</small></div></div><div class="rep-ring"><span id="repRing">0</span><small>COUNT</small></div></div>
+            <div class="metric-grid">
+              <div class="metric"><span class="metric-label">MIN KNEE ANGLE</span><strong id="kneeAngle">—<small>°</small></strong><span class="metric-note">Observed frames</span></div>
+              <div class="metric"><span class="metric-label">POSE VISIBILITY</span><strong id="visibility">—<small>%</small></strong><span class="metric-note">Landmark confidence</span></div>
+            </div>
+          </div>
+          <div class="panel findings-panel">
+            <div class="panel-heading"><div><span class="step">03</span><h2>Technique notes</h2></div></div>
+            <div id="findings" class="findings"><div class="finding-placeholder"><span>✳</span><p>Your movement notes will appear here after analysis.</p></div></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="method-note">
+        <span class="note-icon">i</span>
+        <div><strong>What this analysis can — and cannot — tell you</strong><p>SquatIQ uses browser-based pose landmarks to estimate movement patterns. Knee angle is a 2D estimate and can be inaccurate with camera tilt, occlusion or perspective. Rep count and observations are experimental, not competition judging, medical advice or a substitute for a qualified coach.</p></div>
+      </section>
+    </main>
+    <footer><span>SquatIQ <span class="footer-muted">· Movement intelligence, made more accessible.</span></span><span>VIDEO IS NOT UPLOADED TO A SERVER</span></footer>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
