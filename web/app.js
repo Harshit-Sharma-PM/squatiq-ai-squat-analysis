@@ -40,18 +40,50 @@ function renderFindings(){
   else items.push(["Movement cycles detected","COUNT ONLY",reps+" candidate squat cycle(s) were detected from hip landmark movement. Review the video to confirm each repetition."]);
   $("findings").innerHTML=items.map(([t,tag,p])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p></article>').join("");
 }
+async function withTimeout(promise, ms, label){
+  let timer;
+  try{
+    return await Promise.race([
+      promise,
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+Math.round(ms/1000)+" seconds.")),ms);})
+    ]);
+  }finally{clearTimeout(timer);}
+}
 async function loadModel(){
   if(landmarker)return landmarker;
-  setStatus("Loading pose model for this browser…");
-  const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  const options={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
-  try{
-    landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"GPU"}});
-  }catch(gpuError){
-    console.warn("GPU delegate unavailable; retrying with CPU.",gpuError);
-    setStatus("GPU acceleration unavailable. Loading the compatible CPU model…");
-    landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"CPU"}});
+  setStatus("Loading pose runtime…");
+  let vision, lastError;
+  const wasmSources=[
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm",
+    "https://unpkg.com/@mediapipe/tasks-vision@0.10.14/wasm"
+  ];
+  for(const source of wasmSources){
+    try{
+      vision=await withTimeout(FilesetResolver.forVisionTasks(source),25000,"Pose runtime download");
+      break;
+    }catch(error){lastError=error;console.warn("Pose runtime source failed:",source,error);}
   }
+  if(!vision)throw new Error("Could not load the pose runtime. Check your internet connection, disable content-blocking extensions for this site, and refresh. Details: "+(lastError?.message||"CDN unavailable"));
+  setStatus("Downloading pose model…");
+  const controller=new AbortController();
+  const abortTimer=setTimeout(()=>controller.abort(),45000);
+  let modelBytes;
+  try{
+    const response=await fetch("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",{mode:"cors",signal:controller.signal,cache:"force-cache"});
+    if(!response.ok)throw new Error("Model server returned HTTP "+response.status);
+    modelBytes=new Uint8Array(await response.arrayBuffer());
+    if(modelBytes.byteLength<100000)throw new Error("Downloaded pose model appears incomplete.");
+  }catch(error){
+    throw new Error(error.name==="AbortError"?"Pose model download timed out. Check your connection and try again.":"Could not download the pose model: "+error.message);
+  }finally{clearTimeout(abortTimer);}
+  setStatus("Initialising pose detection (CPU-compatible mode)…");
+  const options={baseOptions:{modelAssetBuffer:modelBytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
+  try{
+    landmarker=await withTimeout(PoseLandmarker.createFromOptions(vision,options),45000,"Pose model initialisation");
+  }catch(error){
+    throw new Error("Pose model could not initialise in this browser. Refresh the page and try again. Details: "+error.message);
+  }
+  setStatus("Pose detection ready. Analysing video…");
   return landmarker;
 }
 function drawPose(landmarks){
