@@ -79,17 +79,18 @@ async function analyze(){
     const fps=8, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
     let state="standing", bottomSeen=false, reps=0, frame=0;
     for(let t=0;t<duration;t+=step){
-      video.currentTime=t;
-      await new Promise(resolve=>video.addEventListener("seeked",resolve,{once:true}));
+      if(Math.abs(video.currentTime-t)>.015){
+        await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Video seek timed out.")),5000);video.addEventListener("seeked",()=>{clearTimeout(timer);resolve();},{once:true});video.currentTime=t;});
+      }
       const timestamp=performance.now();
       const detection=model.detectForVideo(video,timestamp);
       if(detection.landmarks?.length){
         const pts=detection.landmarks[0], row=analyzeFrame(pts,t);
         results.push(row);drawPose(pts);
         if(row.visibility>.5){
-          if(state==="standing"&&row.relativeHip>.36){state="descending";bottomSeen=false;}
-          else if(state==="descending"&&row.relativeHip>.49){bottomSeen=true;}
-          else if(state==="descending"&&bottomSeen&&row.relativeHip<.34){reps++;row.repBottom=true;state="standing";}
+          if(state==="standing"&&row.relativeHip>.56){state="descending";bottomSeen=false;}
+          else if(state==="descending"&&row.relativeHip>.66){bottomSeen=true;}
+          else if(state==="descending"&&bottomSeen&&row.relativeHip<.53){reps++;row.repBottom=true;state="standing";}
         }
       }
       frame++;$("progressBar").style.width=Math.min(100,frame/total*100)+"%";
