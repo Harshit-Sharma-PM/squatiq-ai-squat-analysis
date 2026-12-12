@@ -1,0 +1,86 @@
+skill:
+  id: low_bar_squat_assessment
+  version: 1.0.0
+  title: Low-bar back squat assessment
+  source_document: Assignment reference PDF supplied by the user
+  source_scope: Pages 1-38; criteria below include only rules with a stated page reference.
+  outcomes: [meets_standard, does_not_meet_standard, cannot_assess]
+  global_rules:
+    - Never infer a missing landmark or measurement.
+    - Never use a single side view to grade stance width, toe angle, grip width, or exact bar placement on the back.
+    - Never describe image-derived measurements as calibrated real-world distances.
+    - Return cannot_assess when visibility or confidence is inadequate.
+    - This is movement feedback, not medical advice or injury prediction.
+criteria:
+  - id: SQ001
+    name: Squat depth
+    description: Hip joint descends below the level of the top of the patella.
+    source_pages: [2, 16, 36, 38]
+    assessability: side_view
+    evidence: [hip, knee]
+    rule: At the lowest valid frame, hip landmark y is lower on the image than knee landmark y, subject to visibility and camera assumptions.
+    threshold_type: relative_landmark_order
+  - id: SQ002
+    name: Torso inclination
+    description: Assess torso inclination in the context of low-bar squat mechanics; the reference describes a forward-inclined torso and warns against an overly vertical or excessively horizontal back angle.
+    source_pages: [8, 11, 14, 24, 35, 38]
+    assessability: side_view
+    evidence: [shoulder, hip]
+    rule: Report the observed torso-to-horizontal image angle. Do not assign pass/fail without a validated numeric range and camera calibration.
+    threshold_type: informational_only
+  - id: SQ003
+    name: Bar path relative to midfoot
+    description: The reference describes the bar directly over the middle of the foot.
+    source_pages: [9, 12, 14, 35]
+    assessability: side_view_if_bar_and_foot_visible
+    evidence: [barbell_center, heel, toe]
+    rule: Report relative horizontal offset only when bar and foot reference are visible and camera is fixed.
+    threshold_type: informational_only
+  - id: SQ004
+    name: Hip drive
+    description: Assess the upward movement pattern from the bottom position; the reference instructs driving the hips up rather than forward.
+    source_pages: [1, 21, 22, 35, 38]
+    assessability: side_view_proxy
+    evidence: [hip_trajectory, shoulder_trajectory, barbell_trajectory]
+    rule: Report observed hip and shoulder trajectories; do not infer muscle activation or diagnose technique from trajectory alone.
+    threshold_type: informational_only
+  - id: SQ005
+    name: Knee tracking
+    description: Knees should be shoved outward and track in relation to the feet.
+    source_pages: [19, 20, 22, 24, 35, 38]
+    assessability: limited_side_view
+    evidence: [knee, ankle, foot]
+    rule: A side view cannot reliably assess frontal-plane knee tracking; return cannot_assess for outward tracking.
+    threshold_type: not_assessable_from_side_view
+  - id: SQ006
+    name: Stance width
+    description: Heels approximately shoulder width apart.
+    source_pages: [18, 22, 35, 38]
+    assessability: requires_front_view
+    evidence: [left_heel, right_heel, shoulders]
+    rule: Do not grade from a single side view.
+    threshold_type: not_assessable_from_side_view
+  - id: SQ007
+    name: Toe angle
+    description: Toes pointed outward approximately 30 degrees.
+    source_pages: [18, 22, 35, 38]
+    assessability: requires_front_or_top_view
+    evidence: [foot_orientation]
+    rule: Do not grade from a single side view.
+    threshold_type: not_assessable_from_side_view
+  - id: SQ008
+    name: Eye gaze
+    description: Reference recommends looking at a fixed point on the floor approximately 4-5 feet ahead.
+    source_pages: [22, 25, 26, 27, 29]
+    assessability: low_confidence_proxy
+    evidence: [nose, ear, shoulder]
+    rule: Do not infer exact gaze target from head pose; return cannot_assess unless a clear view supports a carefully qualified observation.
+    threshold_type: not_assessable_from_standard_side_view
+  - id: SQ009
+    name: Low-bar placement and upper-body setup
+    description: Bar is described immediately below the spine of the scapula; setup includes tight upper back and wrist alignment.
+    source_pages: [15, 16, 29, 30, 31, 32, 33, 34]
+    assessability: requires_oblique_or_rear_closeup
+    evidence: [bar_position, scapular_reference, wrist, elbow]
+    rule: Do not grade exact bar placement, grip or wrist alignment from a standard side-view full-body recording.
+    threshold_type: not_assessable_from_standard_side_view
