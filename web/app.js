@@ -1,0 +1,121 @@
+import { FilesetResolver, PoseLandmarker, DrawingUtils } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+const $ = (id) => document.getElementById(id);
+const input = $("videoInput"), video = $("video"), canvas = $("overlay"), ctx = canvas.getContext("2d");
+const stage = $("stage"), analyzeBtn = $("analyzeBtn"), resetBtn = $("resetBtn");
+let videoUrl = null, landmarker = null, busy = false, results = [];
+
+const CONNECTIONS = [
+  [11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],
+  [23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]
+];
+
+function setStatus(message){ $("statusLine").textContent = message; }
+function formatTime(seconds){const m=Math.floor(seconds/60),s=Math.floor(seconds%60);return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");}
+function angle(a,b,c){
+  const ab=[a.x-b.x,a.y-b.y], cb=[c.x-b.x,c.y-b.y];
+  const dot=ab[0]*cb[0]+ab[1]*cb[1], mag=Math.hypot(...ab)*Math.hypot(...cb);
+  return mag ? Math.round(Math.acos(Math.max(-1,Math.min(1,dot/mag)))*180/Math.PI) : null;
+}
+function averageVisibility(points){return points.reduce((s,p)=>s+(p.visibility??0),0)/points.length;}
+function updateMetrics(){
+  const reps=results.filter(r=>r.repBottom).length;
+  const angles=results.map(r=>r.kneeAngle).filter(Number.isFinite);
+  const vis=results.map(r=>r.visibility).filter(Number.isFinite);
+  $("repCount").innerHTML = results.length ? reps+'<small> reps</small>' : '—<small> reps</small>';
+  $("repRing").textContent=reps;
+  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
+  $("visibility").innerHTML=vis.length?Math.round(vis.reduce((a,b)=>a+b,0)/vis.length*100)+'<small>%</small>':'—<small>%</small>';
+}
+function renderFindings(){
+  const angles=results.map(r=>r.kneeAngle).filter(Number.isFinite);
+  const vis=results.map(r=>r.visibility).filter(Number.isFinite);
+  const reps=results.filter(r=>r.repBottom).length;
+  const items=[];
+  if(!results.length){$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>No analysable pose frames were detected. Try a brighter, unobstructed side view.</p></div>';return;}
+  if(vis.length && vis.reduce((a,b)=>a+b,0)/vis.length<.72) items.push(["Improve camera visibility","RECORDING","Some body landmarks were difficult to detect. Keep your full body in frame with clear lighting."]);
+  else items.push(["Pose landmarks detected","OBSERVED","The model identified body landmarks in the analysed frames. This confirms visibility, not movement quality."]);
+  if(angles.length) items.push(["Knee-angle estimate", "2D ESTIMATE", "The smallest detected knee angle was "+Math.min(...angles)+"°. Perspective and landmark placement can materially affect this estimate."]);
+  if(reps===0) items.push(["Rep count inconclusive","REVIEW","No complete down-and-up cycle was confidently counted. Check that the full hip and knee movement is visible."]);
+  else items.push(["Movement cycles detected","COUNT ONLY",reps+" candidate squat cycle(s) were detected from hip landmark movement. Review the video to confirm each repetition."]);
+  $("findings").innerHTML=items.map(([t,tag,p])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p></article>').join("");
+}
+async function loadModel(){
+  if(landmarker)return landmarker;
+  setStatus("Loading pose model for this browser…");
+  const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45});
+  return landmarker;
+}
+function drawPose(landmarks){
+  const w=video.videoWidth,h=video.videoHeight;
+  canvas.width=w;canvas.height=h;
+  ctx.clearRect(0,0,w,h);
+  ctx.lineWidth=Math.max(2,w/420);ctx.strokeStyle="#b7f36b";ctx.fillStyle="#efffdc";
+  for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if((p.visibility??0)>.35&&(q.visibility??0)>.35){ctx.beginPath();ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(q.x*w,q.y*h);ctx.stroke();}}
+  landmarks.forEach(p=>{if((p.visibility??0)>.4){ctx.beginPath();ctx.arc(p.x*w,p.y*h,Math.max(2,w/240),0,Math.PI*2);ctx.fill();}});
+}
+function analyzeFrame(landmarks,time){
+  const ids=[11,12,23,24,25,26,27,28];
+  const vis=averageVisibility(ids.map(i=>landmarks[i]));
+  const left=angle(landmarks[23],landmarks[25],landmarks[27]);
+  const right=angle(landmarks[24],landmarks[26],landmarks[28]);
+  const valid=[left,right].filter(Number.isFinite);
+  const kneeAngle=valid.length?Math.round(valid.reduce((a,b)=>a+b,0)/valid.length):null;
+  const hipY=(landmarks[23].y+landmarks[24].y)/2;
+  const shoulderY=(landmarks[11].y+landmarks[12].y)/2;
+  const ankleY=(landmarks[27].y+landmarks[28].y)/2;
+  return {time,visibility:vis,kneeAngle,hipY,relativeHip:(hipY-shoulderY)/(ankleY-shoulderY||1)};
+}
+async function analyze(){
+  if(busy)return;busy=true;analyzeBtn.disabled=true;resetBtn.disabled=true;results=[];
+  $("progressTrack").hidden=false;$("progressBar").style.width="0%";
+  try{
+    const model=await loadModel();
+    video.pause();video.currentTime=0;
+    await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.addEventListener("loadeddata",resolve,{once:true});});
+    const duration=video.duration;
+    if(!Number.isFinite(duration)||duration<=0)throw new Error("This video could not be read. Try another MP4 or WebM file.");
+    const fps=8, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
+    let state="standing", bottomSeen=false, reps=0, frame=0;
+    for(let t=0;t<duration;t+=step){
+      video.currentTime=t;
+      await new Promise(resolve=>video.addEventListener("seeked",resolve,{once:true}));
+      const timestamp=performance.now();
+      const detection=model.detectForVideo(video,timestamp);
+      if(detection.landmarks?.length){
+        const pts=detection.landmarks[0], row=analyzeFrame(pts,t);
+        results.push(row);drawPose(pts);
+        if(row.visibility>.5){
+          if(state==="standing"&&row.relativeHip>.36){state="descending";bottomSeen=false;}
+          else if(state==="descending"&&row.relativeHip>.49){bottomSeen=true;}
+          else if(state==="descending"&&bottomSeen&&row.relativeHip<.34){reps++;row.repBottom=true;state="standing";}
+        }
+      }
+      frame++;$("progressBar").style.width=Math.min(100,frame/total*100)+"%";
+      $("frameClock").textContent=formatTime(t);
+      if(frame%8===0){updateMetrics();await new Promise(r=>setTimeout(r,0));}
+    }
+    updateMetrics();renderFindings();$("poseStatus").textContent="ANALYSIS COMPLETE";
+    setStatus("Analysis complete. "+results.length+" pose frames sampled. Review the overlay and notes; candidate rep counts may need manual confirmation.");
+  }catch(err){console.error(err);setStatus("Analysis could not finish: "+(err.message||"Unexpected browser error"));}
+  finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
+}
+input.addEventListener("change",()=>{
+  const file=input.files?.[0];if(!file)return;
+  if(videoUrl)URL.revokeObjectURL(videoUrl);
+  videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
+  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;
+  analyzeBtn.disabled=false;resetBtn.disabled=false;results=[];updateMetrics();
+  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
+  setStatus("Video loaded. Processing happens in this browser; the video is not sent to a server.");
+});
+analyzeBtn.addEventListener("click",analyze);
+resetBtn.addEventListener("click",()=>{
+  video.pause();video.currentTime=0;ctx.clearRect(0,0,canvas.width,canvas.height);results=[];
+  updateMetrics();$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Analysis reset. Run it again when ready.</p></div>';
+  $("progressTrack").hidden=true;$("poseStatus").textContent="POSE DETECTION READY";$("frameClock").textContent="00:00";
+  setStatus("Analysis reset. Your selected video remains available.");
+});
+video.addEventListener("loadedmetadata",()=>{if(video.videoWidth&&video.videoHeight){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}});
+window.addEventListener("beforeunload",()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);});
