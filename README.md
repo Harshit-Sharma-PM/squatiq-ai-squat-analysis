@@ -1,14 +1,27 @@
-# SquatIQ — local-first AI squat analysis
+# SquatIQ — browser-based squat analysis
 
-A Streamlit prototype using OpenCV, MediaPipe Pose, a separately maintained YAML assessment skill, and a deterministic rule engine.
+SquatIQ is an experimental squat-video analysis prototype. The recommended demo is the static browser app in `web/`, designed for Cloudflare Pages so no local Python or Node setup is needed.
 
-## Status and limitations
+## Browser demo (recommended)
 
-This is an initial prototype, not a validated coaching or medical product. The depth output is an image-space hip/knee landmark ordering proxy, not calibrated anatomical depth. Rep detection is heuristic. Barbell tracking is not integrated. Criteria that cannot be assessed from the available side view are withheld as `cannot_assess` or informational-only.
+The browser app uses MediaPipe Pose Landmarker to detect body landmarks locally, draw a pose overlay, estimate 2D knee angles and count candidate squat cycles. The selected video is not uploaded to an application backend.
 
-## Windows setup
+### Deploy on Cloudflare Pages
 
-Python 3.10 or 3.11 is recommended.
+See [web/README.md](web/README.md) for the complete click-by-click setup. In short:
+
+- Connect this GitHub repository to Cloudflare Pages.
+- Production branch: `main`
+- Root directory: `web`
+- Framework preset: `None`
+- Build command: leave empty
+- Build output directory: `/`
+
+No API key or environment variable is required.
+
+## Python reference prototype
+
+The original Streamlit/OpenCV/MediaPipe implementation remains in the repository as a reference implementation. It can be run with Python 3.10 or 3.11 using the steps below, but it is not required for the Cloudflare-hosted browser app.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -18,20 +31,16 @@ pip install -r requirements.txt
 streamlit run app/main.py
 ```
 
-## Project structure
+## Current scope and limitations
 
-- `app/` — Streamlit interface
-- `vision/` — video I/O, pose landmarks, geometry and repetition heuristic
-- `skills/` — versioned low-bar squat assessment YAML
-- `assessment/` — deterministic rules and safe explanations
-- `tests/` — automated unit tests
+- One-person pose detection using the MediaPipe Lite pose model.
+- Side-view oriented knee angle estimate from 2D pose landmarks.
+- Candidate repetition count using a simple hip-position state machine.
+- Pose overlay and explanatory technique notes.
+- No LLM integration. No AI-generated coaching verdicts.
 
-Run tests with `pytest -q`.
+Knee angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation and landmark error affect estimates. Rep counting is heuristic and requires visual confirmation. This is an experimental product prototype, not medical advice, competition judging or a substitute for a qualified coach.
 
-## LLM boundary
+## Privacy and external assets
 
-The current prototype uses deterministic explanations and does not call an LLM. If added later, an LLM may only explain verified findings; it must not create or alter metrics, statuses, timestamps or citations.
-
-## Privacy
-
-Video processing is local. Temporary upload files are removed after normal processing completion; abrupt process termination may bypass cleanup. Avoid sensitive footage.
+The browser app has no video upload endpoint or analytics SDK. It loads the pose runtime and model from public CDNs when analysis starts, so an internet connection is needed. The selected video is processed in the browser.
