@@ -122,17 +122,35 @@ async function analyze(){
   $("progressTrack").hidden=false;$("progressBar").style.width="0%";
   try{
     const model=await loadModel();
-    video.pause();video.currentTime=0;
-    await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.addEventListener("loadeddata",resolve,{once:true});});
+    setStatus("Pose model ready. Preparing video…");
+    video.pause();
+    if(video.readyState<2){
+      await withTimeout(new Promise((resolve,reject)=>{
+        const onReady=()=>{cleanup();resolve();},onError=()=>{cleanup();reject(new Error("Browser could not decode this video."));};
+        const cleanup=()=>{video.removeEventListener("loadeddata",onReady);video.removeEventListener("error",onError);};
+        video.addEventListener("loadeddata",onReady,{once:true});video.addEventListener("error",onError,{once:true});
+      }),15000,"Video decoding");
+    }
     const duration=video.duration;
     if(!Number.isFinite(duration)||duration<=0)throw new Error("This video could not be read. Try another MP4 or WebM file.");
-    // Run inference on a reduced frame to avoid freezing browsers on portrait 1080p clips.
-    const fps=4, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
+    setStatus("Video ready ("+formatTime(duration)+"). Preparing first frame…");
+    if(video.currentTime!==0){
+      video.currentTime=0;
+      await withTimeout(new Promise((resolve,reject)=>{
+        const onSeeked=()=>{cleanup();resolve();},cleanup=()=>video.removeEventListener("seeked",onSeeked);
+        video.addEventListener("seeked",onSeeked,{once:true});
+      }),10000,"Initial video seek");
+    }
+    // Start with a conservative workload for CPU-only browsers.
+    const fps=1.5, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
     const analysisCanvas=document.createElement("canvas");
-    const analysisCtx=analysisCanvas.getContext("2d",{willReadFrequently:false});
-    const maxDimension=640, scale=Math.min(1,maxDimension/Math.max(video.videoWidth,video.videoHeight));
+    const analysisCtx=analysisCanvas.getContext("2d");
+    if(!analysisCtx)throw new Error("This browser could not create a video analysis canvas.");
+    const maxDimension=480, scale=Math.min(1,maxDimension/Math.max(video.videoWidth,video.videoHeight));
     analysisCanvas.width=Math.max(1,Math.round(video.videoWidth*scale));
     analysisCanvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+    if(!analysisCanvas.width||!analysisCanvas.height)throw new Error("Video dimensions are unavailable. Re-export the clip as MP4 and try again.");
+    setStatus("Video prepared ("+analysisCanvas.width+"×"+analysisCanvas.height+"). Running first pose check…");
     let state="standing", bottomSeen=false, reps=0, frame=0;
     for(let t=0;t<duration;t+=step){
       if(Math.abs(video.currentTime-t)>.015){
@@ -144,6 +162,7 @@ async function analyze(){
         });
       }
       analysisCtx.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
+      setStatus("Detecting pose in frame "+(frame+1)+" of "+total+"…");
       const timestamp=performance.now();
       const detection=model.detectForVideo(analysisCanvas,timestamp);
       if(detection.landmarks?.length){
