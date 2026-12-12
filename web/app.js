@@ -35,7 +35,7 @@ function renderFindings(){
   if(!results.length){$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>No analysable pose frames were detected. Try a brighter, unobstructed side view.</p></div>';return;}
   if(vis.length && vis.reduce((a,b)=>a+b,0)/vis.length<.72) items.push(["Improve camera visibility","RECORDING","Some body landmarks were difficult to detect. Keep your full body in frame with clear lighting."]);
   else items.push(["Pose landmarks detected","OBSERVED","The model identified body landmarks in the analysed frames. This confirms visibility, not movement quality."]);
-  if(angles.length) items.push(["Knee-angle estimate", "2D ESTIMATE", "The smallest detected knee angle was "+Math.min(...angles)+"°. Perspective and landmark placement can materially affect this estimate."]);
+  if(angles.length) items.push(["Knee-angle estimate", "2D ESTIMATE", "The smallest detected knee angle was "+Math.min(...angles)+"°. SquatIQ uses the more visible side of the body in each frame; perspective and landmark placement can still materially affect this estimate."]);
   if(reps===0) items.push(["Rep count inconclusive","REVIEW","No complete down-and-up cycle was confidently counted. Check that the full hip and knee movement is visible."]);
   else items.push(["Movement cycles detected","COUNT ONLY",reps+" candidate squat cycle(s) were detected from hip landmark movement. Review the video to confirm each repetition."]);
   $("findings").innerHTML=items.map(([t,tag,p])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p></article>').join("");
@@ -68,16 +68,22 @@ function drawPose(landmarks){
   landmarks.forEach(p=>{if((p.visibility??0)>.4){ctx.beginPath();ctx.arc(p.x*w,p.y*h,Math.max(2,w/240),0,Math.PI*2);ctx.fill();}});
 }
 function analyzeFrame(landmarks,time){
-  const ids=[11,12,23,24,25,26,27,28];
+  // A side-view recording often hides the far side. Use the more visible
+  // shoulder/hip/knee/ankle chain instead of averaging both sides.
+  const leftIds=[11,23,25,27],rightIds=[12,24,26,28];
+  const leftVisibility=averageVisibility(leftIds.map(i=>landmarks[i]));
+  const rightVisibility=averageVisibility(rightIds.map(i=>landmarks[i]));
+  const side=leftVisibility>=rightVisibility?"left":"right";
+  const ids=side==="left"?leftIds:rightIds;
+  const [shoulderId,hipId,kneeId,ankleId]=ids;
   const vis=averageVisibility(ids.map(i=>landmarks[i]));
-  const left=angle(landmarks[23],landmarks[25],landmarks[27]);
-  const right=angle(landmarks[24],landmarks[26],landmarks[28]);
-  const valid=[left,right].filter(Number.isFinite);
-  const kneeAngle=valid.length?Math.round(valid.reduce((a,b)=>a+b,0)/valid.length):null;
-  const hipY=(landmarks[23].y+landmarks[24].y)/2;
-  const shoulderY=(landmarks[11].y+landmarks[12].y)/2;
-  const ankleY=(landmarks[27].y+landmarks[28].y)/2;
-  return {time,visibility:vis,kneeAngle,hipY,relativeHip:(hipY-shoulderY)/(ankleY-shoulderY||1)};
+  const kneeAngle=angle(landmarks[hipId],landmarks[kneeId],landmarks[ankleId]);
+  const hipY=landmarks[hipId].y;
+  const shoulderY=landmarks[shoulderId].y;
+  const ankleY=landmarks[ankleId].y;
+  const verticalSpan=ankleY-shoulderY;
+  const relativeHip=Math.abs(verticalSpan)>.05?(hipY-shoulderY)/verticalSpan:null;
+  return {time,side,visibility:vis,kneeAngle:Number.isFinite(kneeAngle)?kneeAngle:null,hipY,relativeHip};
 }
 async function analyze(){
   if(busy)return;busy=true;analyzeBtn.disabled=true;resetBtn.disabled=true;results=[];
