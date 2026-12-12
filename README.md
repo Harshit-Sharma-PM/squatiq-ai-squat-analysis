@@ -27,7 +27,7 @@ The original Streamlit/OpenCV/MediaPipe implementation remains in the repository
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-python.txt
 streamlit run app/main.py
 ```
 
