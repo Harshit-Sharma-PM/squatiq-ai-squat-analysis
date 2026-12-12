@@ -126,14 +126,26 @@ async function analyze(){
     await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.addEventListener("loadeddata",resolve,{once:true});});
     const duration=video.duration;
     if(!Number.isFinite(duration)||duration<=0)throw new Error("This video could not be read. Try another MP4 or WebM file.");
-    const fps=8, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
+    // Run inference on a reduced frame to avoid freezing browsers on portrait 1080p clips.
+    const fps=4, total=Math.max(1,Math.ceil(duration*fps)), step=1/fps;
+    const analysisCanvas=document.createElement("canvas");
+    const analysisCtx=analysisCanvas.getContext("2d",{willReadFrequently:false});
+    const maxDimension=640, scale=Math.min(1,maxDimension/Math.max(video.videoWidth,video.videoHeight));
+    analysisCanvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+    analysisCanvas.height=Math.max(1,Math.round(video.videoHeight*scale));
     let state="standing", bottomSeen=false, reps=0, frame=0;
     for(let t=0;t<duration;t+=step){
       if(Math.abs(video.currentTime-t)>.015){
-        await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Video seek timed out.")),5000);video.addEventListener("seeked",()=>{clearTimeout(timer);resolve();},{once:true});video.currentTime=t;});
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>{video.removeEventListener("seeked",onSeeked);reject(new Error("Video seek timed out at "+formatTime(t)+". Try re-exporting the video as MP4."));},8000);
+          const onSeeked=()=>{clearTimeout(timer);resolve();};
+          video.addEventListener("seeked",onSeeked,{once:true});
+          video.currentTime=t;
+        });
       }
+      analysisCtx.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);
       const timestamp=performance.now();
-      const detection=model.detectForVideo(video,timestamp);
+      const detection=model.detectForVideo(analysisCanvas,timestamp);
       if(detection.landmarks?.length){
         const pts=detection.landmarks[0], row=analyzeFrame(pts,t);
         results.push(row);drawPose(pts);
@@ -145,7 +157,10 @@ async function analyze(){
       }
       frame++;$("progressBar").style.width=Math.min(100,frame/total*100)+"%";
       $("frameClock").textContent=formatTime(t);
-      if(frame%8===0){updateMetrics();await new Promise(r=>setTimeout(r,0));}
+      updateMetrics();
+      setStatus("Analysing video… "+Math.round(frame/total*100)+"% ("+frame+"/"+total+" frames)");
+      // Yield to the browser after every frame so progress and controls repaint.
+      await new Promise(r=>setTimeout(r,0));
     }
     updateMetrics();renderFindings();$("poseStatus").textContent="ANALYSIS COMPLETE";
     setStatus("Analysis complete. "+results.length+" pose frames sampled. Review the overlay and notes; candidate rep counts may need manual confirmation.");
