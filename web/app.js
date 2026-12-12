@@ -3,7 +3,7 @@ import { FilesetResolver, PoseLandmarker, DrawingUtils } from "https://cdn.jsdel
 const $ = (id) => document.getElementById(id);
 const input = $("videoInput"), video = $("video"), canvas = $("overlay"), ctx = canvas.getContext("2d");
 const stage = $("stage"), analyzeBtn = $("analyzeBtn"), resetBtn = $("resetBtn");
-let videoUrl = null, landmarker = null, busy = false, results = [];
+let videoUrl = null, landmarker = null, busy = false, results = [], lastLandmarks = null;
 
 const CONNECTIONS = [
   [11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],
@@ -44,12 +44,24 @@ async function loadModel(){
   if(landmarker)return landmarker;
   setStatus("Loading pose model for this browser…");
   const vision=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  landmarker=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45});
+  const options={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.45,minTrackingConfidence:.45};
+  try{
+    landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"GPU"}});
+  }catch(gpuError){
+    console.warn("GPU delegate unavailable; retrying with CPU.",gpuError);
+    setStatus("GPU acceleration unavailable. Loading the compatible CPU model…");
+    landmarker=await PoseLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:"CPU"}});
+  }
   return landmarker;
 }
 function drawPose(landmarks){
   const w=video.videoWidth,h=video.videoHeight;
+  const stageW=stage.clientWidth,stageH=stage.clientHeight,scale=Math.min(stageW/w,stageH/h);
+  const drawW=w*scale,drawH=h*scale;
   canvas.width=w;canvas.height=h;
+  canvas.style.width=drawW+"px";canvas.style.height=drawH+"px";
+  canvas.style.left=((stageW-drawW)/2)+"px";canvas.style.top=((stageH-drawH)/2)+"px";
+  lastLandmarks=landmarks;
   ctx.clearRect(0,0,w,h);
   ctx.lineWidth=Math.max(2,w/420);ctx.strokeStyle="#b7f36b";ctx.fillStyle="#efffdc";
   for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if((p.visibility??0)>.35&&(q.visibility??0)>.35){ctx.beginPath();ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(q.x*w,q.y*h);ctx.stroke();}}
@@ -102,18 +114,24 @@ async function analyze(){
   }catch(err){console.error(err);setStatus("Analysis could not finish: "+(err.message||"Unexpected browser error"));}
   finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
 }
-input.addEventListener("change",()=>{
-  const file=input.files?.[0];if(!file)return;
+function loadSelectedFile(file){
+  if(!file)return;
+  if(!file.type.startsWith("video/")){setStatus("Please choose a supported video file.");return;}
   if(videoUrl)URL.revokeObjectURL(videoUrl);
   videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
   $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;
-  analyzeBtn.disabled=false;resetBtn.disabled=false;results=[];updateMetrics();
+  analyzeBtn.disabled=false;resetBtn.disabled=false;results=[];lastLandmarks=null;updateMetrics();
   $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
   setStatus("Video loaded. Processing happens in this browser; the video is not sent to a server.");
-});
+}
+input.addEventListener("change",()=>loadSelectedFile(input.files?.[0]));
+["dragenter","dragover"].forEach(type=>stage.addEventListener(type,event=>{event.preventDefault();stage.classList.add("drag-over");}));
+["dragleave","drop"].forEach(type=>stage.addEventListener(type,event=>{event.preventDefault();stage.classList.remove("drag-over");}));
+stage.addEventListener("drop",event=>loadSelectedFile(event.dataTransfer?.files?.[0]));
+window.addEventListener("resize",()=>{if(lastLandmarks&&video.videoWidth)drawPose(lastLandmarks);});
 analyzeBtn.addEventListener("click",analyze);
 resetBtn.addEventListener("click",()=>{
-  video.pause();video.currentTime=0;ctx.clearRect(0,0,canvas.width,canvas.height);results=[];
+  video.pause();video.currentTime=0;ctx.clearRect(0,0,canvas.width,canvas.height);lastLandmarks=null;results=[];
   updateMetrics();$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Analysis reset. Run it again when ready.</p></div>';
   $("progressTrack").hidden=true;$("poseStatus").textContent="POSE DETECTION READY";$("frameClock").textContent="00:00";
   setStatus("Analysis reset. Your selected video remains available.");
