@@ -22,7 +22,7 @@ async function loadModel(){
  const bytes=new Uint8Array(await response.arrayBuffer());
  if(bytes.byteLength<100000)throw new Error("Pose model download was incomplete.");
  status("Initialising pose detection…");
- landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:5,minPoseDetectionConfidence:.55,minPosePresenceConfidence:.55,minTrackingConfidence:.55}),45000,"Pose model initialisation");
+ landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:3,minPoseDetectionConfidence:.60,minPosePresenceConfidence:.60,minTrackingConfidence:.60}),45000,"Pose model initialisation");
  return landmarker;
 }
 function drawRow(row){
@@ -51,6 +51,33 @@ function personSignature(landmarks){
  const shoulderX=(landmarks[11].x+landmarks[12].x)/2,hipX=(landmarks[23].x+landmarks[24].x)/2;
  const scale=Math.max(.04,Math.hypot(shoulderX-hipX,shoulderY-hipY));
  return {x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2,scale,torsoX:(shoulderX+hipX)/2,torsoY:(shoulderY+hipY)/2};
+}
+function poseBox(landmarks){
+ const visible=landmarks.map((p,i)=>({p,i})).filter(({p,i})=>p&&(p.visibility??0)>.45&&[11,12,23,24,25,26,27,28].includes(i));
+ if(visible.length<6)return null;
+ const xs=visible.map(x=>x.p.x),ys=visible.map(x=>x.p.y);
+ const left=Math.max(0,Math.min(...xs)),right=Math.min(1,Math.max(...xs));
+ const top=Math.max(0,Math.min(...ys)),bottom=Math.min(1,Math.max(...ys));
+ const area=(right-left)*(bottom-top);
+ if(area<.012)return null;
+ return {left,right,top,bottom,area};
+}
+function boxIoU(a,b){
+ const w=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left));
+ const h=Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+ const intersection=w*h,union=a.area+b.area-intersection;
+ return union>0?intersection/union:0;
+}
+function uniquePoseCandidates(poses){
+ const ranked=poses.map((landmarks,index)=>({landmarks,index,box:poseBox(landmarks),signature:personSignature(landmarks)})).filter(x=>x.box&&x.signature).sort((a,b)=>b.box.area-a.box.area);
+ const unique=[];
+ for(const candidate of ranked){if(unique.some(existing=>boxIoU(existing.box,candidate.box)>.52))continue;unique.push(candidate);}
+ return unique;
+}
+function chooseDominantCandidate(candidates){
+ if(candidates.length===1)return 0;
+ const largest=candidates[0]?.box.area||0,second=candidates[1]?.box.area||0;
+ return largest>0&&largest/Math.max(second,.0001)>=1.85?0:null;
 }
 function drawCandidates(poses){
  const w=video.videoWidth,h=video.videoHeight,sw=stage.clientWidth,sh=stage.clientHeight,scale=Math.min(sw/w,sh/h),dw=w*scale,dh=h*scale;
@@ -149,19 +176,21 @@ async function analyze(){
    if(Math.abs(video.currentTime-t)>.02)await timeout(new Promise((res,rej)=>{const done=()=>res();video.addEventListener("seeked",done,{once:true});video.currentTime=t;}),10000,"Video seek");
    ax.drawImage(video,0,0,ac.width,ac.height);
    const timestamp=Math.max(performance.now(),lastTimestamp+1);lastTimestamp=timestamp;
-   const detection=model.detectForVideo(ac,timestamp),poses=detection.landmarks||[];
+   const detection=model.detectForVideo(ac,timestamp),rawPoses=detection.landmarks||[],candidates=uniquePoseCandidates(rawPoses),poses=candidates.map(x=>x.landmarks);
    if(frame===0){
-    if(!poses.length)throw new Error("No person was detected in the first sampled frame. Choose a clip where the lifter is clearly visible at the start.");
-    targetIndex=await choosePerson(poses);
+    if(!poses.length)throw new Error("No complete person was detected in the first sampled frame. Choose a clip where the lifter's torso, hips and legs are visible.");
+    const dominant=chooseDominantCandidate(candidates);
+    targetIndex=dominant===null?await choosePerson(poses,"Select the lifter","The app found multiple distinct people. Coloured outlines identify each candidate; choose the person performing the barbell squat."):dominant;
     if(targetIndex===null)throw new Error("Analysis cancelled during lifter selection.");
     identity=personSignature(poses[targetIndex]);
     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks. Choose a clearer frame.");
    }else if(poses.length){
     const match=matchPerson(poses,identity);
     if(!match){
-     status("Target identity needs confirmation at "+clock(t)+". Pausing so another person's movement is not mixed into this analysis.");
+     if(poses.length===1)throw new Error("The selected lifter could not be matched at "+clock(t)+". Only a different or uncertain pose remains, so analysis stopped rather than switching to another person.");
+     status("Multiple people are plausible at "+clock(t)+". Confirm the original lifter to avoid mixing movement.");
      video.currentTime=t;
-     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"The tracker could not confidently match the original lifter in this frame. Choose the same person to resume, or cancel analysis.",true);
+     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"The tracker found multiple distinct candidates and cannot safely identify the original lifter. Choose the same person to resume, or cancel analysis.");
      if(targetIndex===null)throw new Error("Analysis cancelled during lifter confirmation.");
      identity=personSignature(poses[targetIndex]);
      if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks to resume tracking.");
