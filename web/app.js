@@ -150,7 +150,7 @@ function findings(){
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" retained pose rows passed hip, knee, ankle and shoulder visibility checks. Frames skipped because the lifter could not be matched are excluded from this denominator."],
-  ["Complete squat cycles",rep.status==="detected"?"2 REPS · REVIEW":rep.status.toUpperCase(),rep.reason],
+  ["Complete repetitions",rep.status==="detected"?rep.count+" REPS · REVIEW":rep.status.toUpperCase(),rep.reason],
   ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
   ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
   ["Knee angle","2D ESTIMATE",angles.length?"Lowest observed side-view estimate across all sampled frames: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
