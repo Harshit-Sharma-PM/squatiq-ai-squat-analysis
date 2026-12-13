@@ -14,15 +14,15 @@ SquatIQ is a browser-based prototype for reviewing a side-view barbell squat vid
 ## What is implemented
 - Browser upload, processing progress, playable video and synchronized pose overlay.
 - Single-lifter-first flow with explicit person selection when the opening frame is ambiguous; no silent identity switching.
-- Candidate repetition detection with a short smoothing window, adaptive prominence and minimum cycle separation.
+- Candidate repetition detection with a median-filtered hip trajectory, adaptive prominence, two-sided return-to-standing evidence and cycle separation. Regression tests cover synthetic five-rep, faster-tempo, noisy and partial-cycle traces; these are not a substitute for real-video validation.
 - Per-candidate-repetition evidence cards with timestamps, source-page references and explicit cannot-assess / 2D-estimate statuses.
-- AI explanation with per-repetition notes, evidence constraints, timeout handling and a visible fallback state when the AI service fails.
+- AI explanation with server-side validation that every candidate rep has exactly one ordered explanation; malformed, missing or duplicated rep notes fail closed to the deterministic findings. The browser independently checks the returned rep sequence.
 - Automated JavaScript syntax and assessment tests through GitHub Actions.
 
 ## Important limits — disclose during the walkthrough
-- Repetition counts are candidates, not validated or guaranteed counts. Confirm each timestamp against the video; fast, shallow, occluded or unusual-tempo repetitions may be missed.
+- Repetition counts are candidates, not validated or guaranteed counts. The detector was hardened against noisy trajectories and partial cycles, but real-video accuracy remains unverified. Confirm every timestamp against the video; fast, shallow, occluded or unusual-tempo repetitions may be missed.
 - Current pose landmarks do not identify the reference's hip-crease apex or top of patella. Squat depth is therefore cannot assess, not pass/fail.
-- The barbell and midfoot are not independently tracked. Bar path is cannot assess.
+- The barbell and midfoot are not independently tracked. Bar path is cannot assess. This is a material uncompleted assignment requirement, not a cosmetic limitation.
 - Torso inclination is a 2D shoulder-to-hip estimate only; the reference does not define a numeric pass/fail threshold for it.
 - Knee angle is an image-space estimate, not a calibrated biomechanical measurement or a reference-defined criterion.
 - Stance width, toe angle, outward knee tracking, exact gaze target and close-up low-bar placement cannot be assessed from the supported side-view clip.
@@ -42,3 +42,10 @@ AI assistance was used to scaffold the browser app, assessment engine, source-de
 - Actual build time: **[enter your actual elapsed build time before submission]**.
 - Browser pose inference: no per-video application upload; model assets are downloaded from public CDNs.
 - LLM cost: Cloudflare Workers AI usage is subject to the account's current allocation and pricing. Check the Cloudflare dashboard for actual usage; do not describe it as unconditionally free.
+
+
+## Hardening pass (submission-hardening branch)
+- Replaced single-window peak heuristics with median-filtered, adaptive two-sided prominence detection. Added synthetic regression coverage for five repetitions, faster cycles with landmark noise, sparse samples and a partial descent.
+- Made the runtime skill the source for primary criterion statuses, rule text and source-page labels in the UI.
+- Added fail-closed AI output validation: exactly one ordered per-repetition note is required for every supplied candidate repetition. If the model omits, duplicates or reorders a rep, the AI panel falls back and deterministic findings remain unchanged.
+- Not completed: automatic barbell/midfoot tracking; reference-defined hip-crease and patella landmark detection; real-video common-sample validation; difficult-video evidence. These require additional vision implementation and manual playback verification.
