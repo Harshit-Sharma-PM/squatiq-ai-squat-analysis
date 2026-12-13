@@ -1,6 +1,6 @@
 import { renderCoachFeedback } from "./llm-feedback.js";
 import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
-import { average, selectSide, jointAngle, detectRepetitions, classifyDepth, classifyBarPath } from "./assessment.js";
+import { average, selectSide, jointAngle, detectRepetitions, validateSquatPattern, classifyDepth, classifyBarPath } from "./assessment.js";
 
 const $=id=>document.getElementById(id);
 const input=$("videoInput"),video=$("video"),canvas=$("overlay"),ctx=canvas.getContext("2d"),stage=$("stage");
@@ -140,10 +140,15 @@ function frameRow(landmarks,time,lockedSide=null){
  return {time,side:picked.side,ids:picked.ids,confidence:picked.confidence,valid:picked.valid,relativeHip,landmarks:landmarks.map(p=>({x:p.x,y:p.y,visibility:p.visibility??0})),kneeAngle:picked.valid?jointAngle(pts[1],pts[2],pts[3]):null};
 }
 function findings(){
- const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid);
+ const detected=detectRepetitions(rows);
+ const squatCheck=validateSquatPattern(rows,detected);
+ const rep=squatCheck.supported
+  ? {...detected,reps:squatCheck.reps,count:squatCheck.reps.length,reason:squatCheck.reason}
+  : {count:0,reps:[],status:detected.count?"unsupported":"inconclusive",reason:detected.count?squatCheck.reason:detected.reason};
+ const valid=rows.filter(r=>r.valid);
  const angles=valid.map(r=>r.kneeAngle).filter(Number.isFinite);
  const avg=average(valid.map(r=>r.confidence));
- $("repCount").innerHTML=rep.count+'<small> complete squat cycles</small>'; $("repRing").textContent=rep.count;
+ $("repCount").innerHTML=rep.count+'<small> verified squat-like cycles</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
  const criteria=id=>skill?.criteria?.find(x=>x.id===id);
@@ -251,7 +256,7 @@ async function analyze(){
   }
   $("personPicker").hidden=true;
   findings();video.currentTime=0;drawAtCurrentTime();
-  status("Analysis complete. Review the detected cycle timestamps against your video. No reference-based pass/fail verdict is issued where required landmarks are unavailable.");
+  status(rep.status==="unsupported"?"Analysis complete, but this clip was not classified as a squat. Try a clear side-view squat recording.":"Analysis complete. Review detected cycle timestamps against your video. No reference-based pass/fail verdict is issued where required landmarks are unavailable.");
  }catch(e){console.error(e);status("Analysis could not finish: "+e.message);}
  finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
 }
