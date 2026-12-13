@@ -1,21 +1,20 @@
 # SquatIQ — browser-based squat analysis
 
-SquatIQ is an experimental squat-video analysis prototype. The recommended demo is the static browser app in `web/`, designed for Cloudflare Pages so no local Python or Node setup is needed.
+SquatIQ is an experimental squat-video analysis prototype. The recommended demo is the browser app in `web/`, served as Cloudflare Worker static assets with a small API route for evidence-bound LLM explanations. No local Python or Node setup is needed.
 
 ## Browser demo (recommended)
 
 The browser app uses MediaPipe Pose Landmarker to detect body landmarks locally, draw a pose overlay, estimate 2D knee angles and count candidate squat cycles. The selected video is not uploaded to an application backend.
 
-### Deploy on Cloudflare Pages
+### Deploy on Cloudflare Workers
 
 See [web/README.md](web/README.md) for the complete click-by-click setup. In short:
 
-- Connect this GitHub repository to Cloudflare Pages.
+- Connect this GitHub repository to Cloudflare Workers using the existing Git deployment.
 - Production branch: `main`
-- Root directory: `web`
-- Framework preset: `None`
-- Build command: leave empty
-- Build output directory: `/`
+- Root directory: `/`
+- Build command: `npx wrangler deploy`
+- The root `wrangler.jsonc` config serves `web/` as static assets and binds Workers AI as `env.AI`.
 
 No API key or environment variable is required.
 
