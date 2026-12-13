@@ -79,7 +79,9 @@ ${JSON.stringify(evidence)}`;
         ],
         max_completion_tokens: 420,
         temperature: 0.15,
-        reasoning_effort: "low"
+        reasoning_effort: "low",
+        chat_template_kwargs: { enable_thinking: false },
+        response_format: { type: "json_object" }
       });
       const raw = typeof result === "string" ? result :
         typeof result?.response === "string" ? result.response :
