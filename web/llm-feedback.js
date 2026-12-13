@@ -11,13 +11,17 @@ export async function renderCoachFeedback(payload) {
   root.append(heading, state);
 
   try {
+    const healthResponse = await fetch("/api/health", { cache: "no-store" });
+    if (!healthResponse.ok) throw new Error("AI service health check failed (HTTP " + healthResponse.status + ").");
+    const health = await healthResponse.json();
+    if (health.aiConfigured !== true) throw new Error("Cloudflare Workers AI is not bound to this deployment. Check the Worker AI binding.");
     const response = await fetch("/api/feedback", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload)
     });
-    const data = await response.json();
-    if (!response.ok || !data.feedback) throw new Error(data.error || "Feedback unavailable.");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.feedback) throw new Error(data.error || "AI explanation unavailable (HTTP " + response.status + ").");
     const f = data.feedback;
     root.replaceChildren();
     const title = document.createElement("h3");
