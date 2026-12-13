@@ -26,10 +26,10 @@ export async function renderCoachFeedback(payload) {
     root.replaceChildren();
     const title = document.createElement("h3");
     title.className = "coach-headline";
-    title.textContent = f.headline;
+    title.textContent = "Evidence-based movement explanation";
     const summary = document.createElement("p");
     summary.className = "coach-summary";
-    summary.textContent = f.summary;
+    summary.textContent = "The detector identified " + payload.repCount + " candidate bottom position(s), not confirmed repetitions. " + f.summary;
     root.append(title, summary);
 
     if (Array.isArray(f.perRepFeedback) && f.perRepFeedback.length) {
@@ -41,7 +41,7 @@ export async function renderCoachFeedback(payload) {
       for (const item of f.perRepFeedback.slice(0, 20)) {
         if (!Number.isInteger(item.rep) || typeof item.note !== "string") continue;
         const li = document.createElement("li");
-        li.textContent = "Rep " + item.rep + ": " + item.note;
+        li.textContent = "Candidate " + item.rep + ": " + item.note;
         repList.append(li);
       }
       if (repList.children.length) {
