@@ -29,7 +29,8 @@ test("detects five faster repetitions with different depths",()=>{
   assert.equal(result.count,5);
   assert.equal(result.status,"candidate");
 });
-\ntest("does not invent reps from a stationary clip",()=>{
+
+test("does not invent reps from a stationary clip",()=>{
   const rows=Array.from({length:90},(_,i)=>({time:i/6,relativeHip:.3,valid:true,confidence:.9}));
   assert.equal(detectRepetitions(rows).count,0);
 });
