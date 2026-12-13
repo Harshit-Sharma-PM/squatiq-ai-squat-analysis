@@ -1,0 +1,99 @@
+const MODEL = "@cf/zai-org/glm-4.7-flash";
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function cleanText(value, max = 500) {
+  return typeof value === "string" ? value.replace(/[<>]/g, "").slice(0, max) : "";
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/api/feedback") return env.ASSETS.fetch(request);
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    if (!env.AI) return json({ error: "The AI service is not configured yet." }, 503);
+
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON request." }, 400); }
+
+    const reps = Number(body?.repCount);
+    const confidence = Number(body?.confidence);
+    const angle = body?.minKneeAngle == null ? null : Number(body.minKneeAngle);
+    const validFrames = Number(body?.validFrames);
+    const totalFrames = Number(body?.totalFrames);
+    if (!Number.isInteger(reps) || reps < 0 || reps > 100 ||
+        !Number.isFinite(confidence) || confidence < 0 || confidence > 1 ||
+        !Number.isInteger(validFrames) || !Number.isInteger(totalFrames) ||
+        totalFrames < 1 || validFrames < 0 || validFrames > totalFrames ||
+        (angle !== null && (!Number.isFinite(angle) || angle < 0 || angle > 180))) {
+      return json({ error: "Assessment evidence failed validation." }, 400);
+    }
+
+    const findings = Array.isArray(body.findings) ? body.findings.slice(0, 14).map(item => ({
+      name: cleanText(item?.name, 80),
+      status: cleanText(item?.status, 40),
+      evidence: cleanText(item?.evidence, 450)
+    })) : [];
+
+    const evidence = {
+      candidateRepCount: reps,
+      repetitionStatus: cleanText(body.repetitionStatus, 40),
+      repetitionNote: cleanText(body.repetitionNote, 450),
+      minimumKneeAngle2DEstimate: angle,
+      averageLandmarkConfidence: Number(confidence.toFixed(3)),
+      validFrames,
+      totalFrames,
+      findings
+    };
+
+    const prompt = `You are SquatIQ's plain-language report writer. You are NOT a sports scientist, judge, doctor, or measurement engine.
+Convert only the supplied deterministic assessment evidence into a concise, supportive explanation for a recreational lifter.
+
+NON-NEGOTIABLE RULES:
+- Do not calculate, alter, infer, or invent measurements, rep counts, timestamps, verdicts, or criteria.
+- A candidate repetition count must remain explicitly a candidate count, not a confirmed count.
+- "CANNOT ASSESS" must remain cannot assess. Never turn missing evidence into a positive or negative verdict.
+- A 2D knee angle is an image-space estimate, not a calibrated biomechanical measurement and not a depth verdict.
+- Do not diagnose pain, injury, muscle activation, or medical conditions.
+- If evidence is limited or tracking is incomplete, say so plainly.
+- Do not give technical corrections for criteria that were not assessed.
+- Use everyday language, short sentences, and a calm encouraging tone.
+- Return ONLY valid JSON with this exact shape:
+{"headline":"short neutral headline","summary":"2-3 plain-language sentences","observed":["up to 2 factual observations"],"focus":["up to 2 cautious next steps grounded in assessed evidence"],"limitations":"one short sentence explaining key uncertainty"}.
+- Every statement must be traceable to the evidence below. If there is no safe focus area, return an empty focus array.
+
+DETERMINISTIC EVIDENCE:
+${JSON.stringify(evidence)}`;
+
+    try {
+      const result = await env.AI.run(MODEL, {
+        messages: [
+          { role: "system", content: "Return only the requested JSON. Never add unsupported coaching claims." },
+          { role: "user", content: prompt }
+        ],
+        max_tokens: 420,
+        temperature: 0.15
+      });
+      const raw = typeof result?.response === "string" ? result.response :
+        typeof result?.generated_text === "string" ? result.generated_text : "";
+      const start = raw.indexOf("{");
+      const end = raw.lastIndexOf("}");
+      if (start < 0 || end <= start) throw new Error("Model did not return JSON.");
+      const parsed = JSON.parse(raw.slice(start, end + 1));
+      const output = {
+        headline: cleanText(parsed.headline, 100) || "Your movement review",
+        summary: cleanText(parsed.summary, 500),
+        observed: Array.isArray(parsed.observed) ? parsed.observed.slice(0, 2).map(x => cleanText(x, 180)) : [],
+        focus: Array.isArray(parsed.focus) ? parsed.focus.slice(0, 2).map(x => cleanText(x, 180)) : [],
+        limitations: cleanText(parsed.limitations, 220)
+      };
+      if (!output.summary || !output.limitations) throw new Error("Incomplete explanation.");
+      return json({ feedback: output, model: MODEL });
+    } catch (error) {
+      return json({ error: "The explanation service is temporarily unavailable. Your deterministic assessment is unchanged." }, 502);
+    }
+  }
+};
