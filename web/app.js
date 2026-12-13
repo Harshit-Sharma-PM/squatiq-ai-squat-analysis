@@ -62,7 +62,7 @@ function findings(){
  ["Repetition count",rep.status.toUpperCase(),rep.reason],
  ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ001")?.reason||depth.reason,"SQ001"],
  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
- ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is not a calibrated measurement and is not a depth verdict.":"No reliable knee-angle estimate was available.","SQ002"]
+ ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is an experimental measurement, not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],\n ["Torso inclination","CANNOT ASSESS","The current prototype does not calculate a validated shoulder-to-hip torso angle.","SQ002"]
  ];
  if(rep.candidates.length){
   items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
