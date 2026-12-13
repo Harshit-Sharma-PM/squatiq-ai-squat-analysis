@@ -92,7 +92,7 @@ ${JSON.stringify(evidence)}`;
           { role: "system", content: "Return only the requested JSON. Never add unsupported coaching claims." },
           { role: "user", content: prompt }
         ],
-        max_completion_tokens: 420,
+        max_completion_tokens: 900,
         temperature: 0.15,
         reasoning_effort: "low",
         chat_template_kwargs: { enable_thinking: false },
@@ -100,7 +100,7 @@ ${JSON.stringify(evidence)}`;
       });
       const result = await Promise.race([
         inference,
-        new Promise((_, reject) => setTimeout(() => reject(new Error("AI inference timed out after 25 seconds.")), 25000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error("AI inference timed out after 35 seconds.")), 35000))
       ]);
       const raw = typeof result === "string" ? result :
         typeof result?.response === "string" ? result.response :
@@ -110,7 +110,37 @@ ${JSON.stringify(evidence)}`;
       const start = raw.indexOf("{");
       const end = raw.lastIndexOf("}");
       if (start < 0 || end <= start) throw new Error("Model did not return JSON.");
-      const parsed = JSON.parse(raw.slice(start, end + 1));
+      let parsed;
+      try {
+        parsed = JSON.parse(raw.slice(start, end + 1));
+      } catch (firstParseError) {
+        // Some model responses contain a trailing comma or are cut off near
+        // the token limit. Retry once with a shorter, JSON-only instruction.
+        const retryPrompt = `Return one complete valid JSON object only. No markdown or commentary. Match this exact schema:
+{"headline":"string","summary":"2-3 short sentences","observed":["string"],"focus":["string"],"perRepFeedback":[{"rep":1,"note":"string"}],"limitations":"string"}
+Include exactly one perRepFeedback item for each supplied repetition, in the same order. Do not invent evidence.
+EVIDENCE:
+${JSON.stringify(evidence)}`;
+        const retryResult = await env.AI.run(MODEL, {
+          messages: [
+            { role: "system", content: "Output valid JSON only. Do not use markdown fences." },
+            { role: "user", content: retryPrompt }
+          ],
+          max_completion_tokens: 900,
+          temperature: 0,
+          chat_template_kwargs: { enable_thinking: false },
+          response_format: { type: "json_object" }
+        });
+        const retryRaw = typeof retryResult === "string" ? retryResult :
+          typeof retryResult?.response === "string" ? retryResult.response :
+          typeof retryResult?.generated_text === "string" ? retryResult.generated_text :
+          typeof retryResult?.choices?.[0]?.message?.content === "string" ? retryResult.choices[0].message.content :
+          typeof retryResult?.result?.response === "string" ? retryResult.result.response : "";
+        const retryStart = retryRaw.indexOf("{");
+        const retryEnd = retryRaw.lastIndexOf("}");
+        if (retryStart < 0 || retryEnd <= retryStart) throw firstParseError;
+        parsed = JSON.parse(retryRaw.slice(retryStart, retryEnd + 1));
+      }
       const allowedRepNumbers = new Set(repetitions.map(item => item.rep).filter(Number.isInteger));
       const output = {
         headline: cleanText(parsed.headline, 100) || "Your movement review",
