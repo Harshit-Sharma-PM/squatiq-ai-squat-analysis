@@ -32,6 +32,24 @@ export async function renderCoachFeedback(payload) {
     summary.textContent = f.summary;
     root.append(title, summary);
 
+    if (Array.isArray(f.perRepFeedback) && f.perRepFeedback.length) {
+      const repSection = document.createElement("section");
+      repSection.className = "coach-group";
+      const repHeading = document.createElement("h4");
+      repHeading.textContent = "Rep-by-rep explanation";
+      const repList = document.createElement("ul");
+      for (const item of f.perRepFeedback.slice(0, 20)) {
+        if (!Number.isInteger(item.rep) || typeof item.note !== "string") continue;
+        const li = document.createElement("li");
+        li.textContent = "Rep " + item.rep + ": " + item.note;
+        repList.append(li);
+      }
+      if (repList.children.length) {
+        repSection.append(repHeading, repList);
+        root.append(repSection);
+      }
+    }
+
     const groups = [
       ["What the analysis observed", f.observed],
       ["What to review next", f.focus]
@@ -60,7 +78,9 @@ export async function renderCoachFeedback(payload) {
     attribution.textContent = "AI-written explanation · measurements and assessment status remain deterministic";
     root.append(attribution);
   } catch (error) {
-    state.textContent = error.message + " The measured evidence and technique notes above are still available.";
-    state.classList.add("coach-error");
+    const fallback = document.createElement("p");
+    fallback.className = "coach-state coach-error";
+    fallback.textContent = "AI explanation unavailable: " + error.message + " The deterministic rep candidates, measurements and source-linked findings remain available above. No AI verdict has been substituted.";
+    root.replaceChildren(heading, fallback);
   }
 }
