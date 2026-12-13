@@ -1,0 +1,8 @@
+{
+  "name": "squatiq-ai-squat-analysis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
