@@ -23,7 +23,7 @@ async function loadModel(){
  const bytes=new Uint8Array(await response.arrayBuffer());
  if(bytes.byteLength<100000)throw new Error("Pose model download was incomplete.");
  status("Initialising pose detection…");
- landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:3,minPoseDetectionConfidence:.60,minPosePresenceConfidence:.60,minTrackingConfidence:.60}),45000,"Pose model initialisation");
+ landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.50,minPosePresenceConfidence:.50,minTrackingConfidence:.50}),45000,"Pose model initialisation");
  return landmarker;
 }
 function drawRow(row){
@@ -112,6 +112,8 @@ function choosePerson(poses,title="More than one person detected",help="The numb
 function matchPerson(poses,reference){
  const candidates=poses.map((landmarks,index)=>({index,signature:personSignature(landmarks),box:poseBox(landmarks)})).filter(x=>x.signature&&x.box);
  if(!candidates.length)return null;
+ // Single-pose mode: accept the sole full-body candidate as the target even as posture changes.
+ if(candidates.length===1)return candidates[0];
  // Preserve identity using horizontal position and body scale. Torso height changes
  // substantially during a squat, so it must not dominate identity matching.
  const scored=candidates.map(c=>{
@@ -129,8 +131,8 @@ function matchPerson(poses,reference){
  if(scored.length>1&&scored[1].score-scored[0].score<.018)return null;
  return scored[0];
 }
-function frameRow(landmarks,time){
- const picked=selectSide(landmarks),[shoulder,hip,knee,ankle]=picked.ids;
+function frameRow(landmarks,time,lockedSide=null){
+ const picked=selectSide(landmarks,lockedSide),[shoulder,hip,knee,ankle]=picked.ids;
  const pts=[landmarks[shoulder],landmarks[hip],landmarks[knee],landmarks[ankle]];
  const span=pts[3].y-pts[0].y;
  const relativeHip=Math.abs(span)>.08?(pts[1].y-pts[0].y)/span:null;
@@ -180,7 +182,7 @@ async function analyze(){
   const fps=10,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));ac.width=Math.round(video.videoWidth*scale);ac.height=Math.round(video.videoHeight*scale);
   if(!ac.width||!ac.height)throw new Error("Video dimensions are unavailable.");
-  let frame=0,lastTimestamp=0,identity=null,targetIndex=null,missedFrames=0;
+  let frame=0,lastTimestamp=0,identity=null,targetIndex=null,missedFrames=0,lockedSide=null;
   for(let t=0;t<duration;t+=step){
    if(Math.abs(video.currentTime-t)>.02)await timeout(new Promise((res,rej)=>{const done=()=>res();video.addEventListener("seeked",done,{once:true});video.currentTime=t;}),10000,"Video seek");
    ax.drawImage(video,0,0,ac.width,ac.height);
@@ -192,6 +194,7 @@ async function analyze(){
     targetIndex=dominant===null?await choosePerson(poses,"Select the lifter","The app found multiple distinct people. Coloured outlines identify each candidate; choose the person performing the barbell squat."):dominant;
     if(targetIndex===null)throw new Error("Analysis cancelled during lifter selection.");
     identity=personSignature(poses[targetIndex]);
+    lockedSide=selectSide(poses[targetIndex]).side;
     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks. Choose a clearer frame.");
    }else if(poses.length){
     const match=matchPerson(poses,identity);
@@ -201,7 +204,7 @@ async function analyze(){
      missedFrames++;
      status("Original lifter not confidently matched at "+clock(t)+" · skipping frame "+missedFrames+"/10…");
      frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
-     if(missedFrames>10)throw new Error("The original lifter could not be tracked confidently for 10 consecutive samples near "+clock(t)+". Analysis stopped to avoid mixing another person's movement. Try a tighter crop with the lifter centred.");
+     if(missedFrames>12)throw new Error("Pose detection was unavailable for more than 1.2 seconds near "+clock(t)+". Try a brighter, unobstructed side view.");
      await new Promise(r=>setTimeout(r,0));
      continue;
     }
@@ -218,13 +221,13 @@ async function analyze(){
     missedFrames=0;
    }else{
     missedFrames++;
-    if(missedFrames>3)throw new Error("The lifter was not detected for more than 3 consecutive samples near "+clock(t)+". Analysis stopped rather than inventing movement. Try a clearer crop or camera angle.");
+    if(missedFrames>12)throw new Error("Pose detection was unavailable for more than 1.2 seconds near "+clock(t)+". Try a brighter, unobstructed side view.");
     frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
     status("Lifter temporarily not visible at "+clock(t)+" · skipping sample "+missedFrames+"/3…");
     await new Promise(r=>setTimeout(r,0));
     continue;
    }
-   if(poses[targetIndex])rows.push(frameRow(poses[targetIndex],t));
+   if(poses[targetIndex])rows.push(frameRow(poses[targetIndex],t,lockedSide));
    frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
    status("Tracking selected lifter · analysing "+frame+" of "+total+" sampled frames…");
    await new Promise(r=>setTimeout(r,0));
@@ -251,7 +254,7 @@ function loadFile(file){
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
- status("Video selected. Up to 45 seconds. If multiple people appear, select the lifter when prompted. Keep the lifter visible throughout.");
+ status("Video selected. Up to 45 seconds. This beta is optimized for one lifter; keep the full body visible in a fixed side view.");
 }
 input.addEventListener("change",()=>loadFile(input.files?.[0]));
 ["dragenter","dragover"].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.add("drag-over");}));
