@@ -18,7 +18,6 @@ test("bar path cannot be assessed without bar and foot tracking",()=>{
 test("rep detector does not invent repetitions from sparse frames",()=>{
   assert.equal(detectRepetitions([{valid:true,relativeHip:.2,confidence:.9}]).count,0);
 });
-
 test("rep detector finds five complete synthetic squat cycles sampled at 10 fps",()=>{
   const rows=[];
   const fps=10,period=2.6,duration=14;
@@ -31,4 +30,18 @@ test("rep detector finds five complete synthetic squat cycles sampled at 10 fps"
   const result=detectRepetitions(rows);
   assert.equal(result.count,5);
   assert.equal(result.candidates.length,5);
+});
+test("rep detector retains a clear first bottom when recording starts at the bottom",()=>{
+  const rows=[];
+  const fps=10,period=2.6,duration=13;
+  for(let i=0;i<Math.floor(fps*duration);i++){
+    const time=i/fps;
+    const phase=(time%period)/period;
+    const relativeHip=.25+.22*(.5+.5*Math.cos(2*Math.PI*phase));
+    rows.push({time,valid:true,relativeHip,confidence:.95});
+  }
+  const result=detectRepetitions(rows);
+  assert.equal(result.count,5);
+  assert.equal(result.candidates[0].bottomTime,0);
+  assert.equal(result.candidates[0].boundaryStart,true);
 });
