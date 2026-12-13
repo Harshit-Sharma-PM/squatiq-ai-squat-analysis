@@ -5,6 +5,8 @@ const $=id=>document.getElementById(id);
 const input=$("videoInput"),video=$("video"),canvas=$("overlay"),ctx=canvas.getContext("2d"),stage=$("stage");
 const analyzeBtn=$("analyzeBtn"),resetBtn=$("resetBtn");
 let videoUrl=null,landmarker=null,busy=false,rows=[],lastDrawn=-1,skill=null;
+const skillReady=fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Assessment skill unavailable");return r.json();}).then(data=>{skill=data;return data;});
+function sourceLabel(id){const c=skill?.criteria?.find(x=>x.id===id);return c?"Reference page(s): "+c.source_pages.join(", "):"Reference source unavailable";}
 
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
 function status(s){$("statusLine").textContent=s;}
@@ -58,18 +60,19 @@ function findings(){
  const items=[
  ["Tracking quality",valid.length>=Math.max(5,rows.length*.5)?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
  ["Repetition count",rep.status.toUpperCase(),rep.reason],
- ["Squat depth","CANNOT ASSESS",depth.reason],
- ["Bar path","CANNOT ASSESS",bar.reason],
- ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is not a calibrated measurement and is not a depth verdict.":"No reliable knee-angle estimate was available."]
+ ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ001")?.reason||depth.reason,"SQ001"],
+ ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
+ ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is not a calibrated measurement and is not a depth verdict.":"No reliable knee-angle estimate was available.","SQ002"]
  ];
  if(rep.candidates.length)items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
- $("findings").innerHTML=items.map(([t,tag,p])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p></article>').join("");
+ $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
  $("poseStatus").textContent="ANALYSIS COMPLETE";
 }
 async function analyze(){
  if(busy)return;busy=true;analyzeBtn.disabled=true;resetBtn.disabled=true;rows=[];
  $("progressTrack").hidden=false;$("progressBar").style.width="0%";
  try{
+  await skillReady;
   const model=await loadModel();video.pause();
   if(video.readyState<2)await timeout(new Promise((res,rej)=>{video.addEventListener("loadeddata",res,{once:true});video.addEventListener("error",()=>rej(new Error("Browser could not decode this video.")),{once:true});}),15000,"Video decoding");
   const duration=video.duration;if(!Number.isFinite(duration)||duration<=0)throw new Error("Video duration could not be read.");
