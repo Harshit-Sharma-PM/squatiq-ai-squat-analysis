@@ -12,6 +12,7 @@ function sourceLabel(id){const c=skill?.criteria?.find(x=>x.id===id);return c?"R
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
 function status(s){$("statusLine").textContent=s;}
 function clock(t){return String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0");}
+function clockExact(t){const safe=Math.max(0,Number(t)||0),minutes=Math.floor(safe/60),seconds=(safe-minutes*60).toFixed(1).padStart(4,"0");return String(minutes).padStart(2,"0")+":"+seconds;}
 function timeout(p,ms,label){let timer;return Promise.race([p,new Promise((_,rej)=>timer=setTimeout(()=>rej(new Error(label+" timed out.")),ms))]).finally(()=>clearTimeout(timer));}
 async function loadModel(){
  if(landmarker)return landmarker;
@@ -148,7 +149,7 @@ function findings(){
  const criteria=id=>skill?.criteria?.find(x=>x.id===id);
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
-  ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence measures landmark visibility, not identity certainty."],
+  ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" retained pose rows passed hip, knee, ankle and shoulder visibility checks. Frames skipped because the lifter could not be matched are excluded from this denominator."],
   ["Repetition count",rep.status.toUpperCase(),rep.reason],
   ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
   ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
@@ -166,11 +167,11 @@ function findings(){
   return {rep:i+1,bottomTime:candidate.bottomTime,kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
  });
  if(repEvidence.length){
-  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Candidate "+x.rep+": "+clock(x.bottomTime)).join(" · ")+" — these are not confirmed repetitions; review each timestamp against the video."]);
+  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Candidate "+x.rep+": "+clockExact(x.bottomTime)).join(" · ")+" — these are not confirmed repetitions; review each timestamp against the video."]);
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
-   items.push(["Candidate "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clock(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
+   items.push(["Candidate "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clockExact(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
    items.push(["Candidate "+x.rep+" · Bar path","CANNOT ASSESS","At "+clock(x.bottomTime)+": the barbell and midfoot reference points are not independently tracked, so bar-over-midfoot cannot be checked.","SQ003"]);
    items.push(["Candidate "+x.rep+" · Torso inclination","2D ESTIMATE ONLY","At "+clock(x.bottomTime)+": shoulder-to-hip inclination is approximately "+torsoText+". The reference provides no numeric pass/fail threshold for this angle.","SQ002"]);
    items.push(["Candidate "+x.rep+" · Knee angle","2D ESTIMATE", "At "+clock(x.bottomTime)+": knee angle is "+angleText+". This is an image-space estimate, not a document-defined pass/fail criterion."]);
