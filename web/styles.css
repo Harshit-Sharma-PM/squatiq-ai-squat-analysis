@@ -2,3 +2,21 @@
 .source-note{display:block;margin-top:7px;color:#829187;font:9px 'DM Mono',monospace;letter-spacing:.2px}#video{position:relative;z-index:1}#overlay{z-index:2}
 
 .person-picker{margin-top:12px;padding:14px;border:1px solid #536b42;border-radius:9px;background:#1a261c}.picker-title{font-size:12px;font-weight:700;color:#e3eddf}.picker-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.person-choice{min-width:100px}.picker-help{font-size:10px;color:#a4b0a5;margin:10px 0 0;line-height:1.5}.person-picker[hidden]{display:none}
+
+/* Evidence cards use a compact two-column layout instead of a long single column. */
+.findings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.finding{min-width:0}
+.coach-panel{padding:20px;border-color:#536b42;background:linear-gradient(145deg,#1d2a20,#151e18)}
+.coach-feedback{display:grid;gap:10px}
+.coach-headline{font-size:15px;margin:0;color:#eaf3e7}
+.coach-summary{font-size:12px;line-height:1.7;color:#c0cec1;margin:0}
+.coach-group{border-top:1px solid #354337;padding-top:9px}
+.coach-group h4{font-size:10px;margin:0 0 6px;color:#b7f36b}
+.coach-group ul{margin:0;padding-left:17px;color:#b4c1b5}
+.coach-group li{font-size:11px;line-height:1.55;margin:4px 0}
+.coach-limit{font-size:10px;line-height:1.55;color:#a0aea2;margin:0;padding:9px 10px;background:#111a14;border-radius:6px}
+.coach-attribution{font:8px "DM Mono",monospace;letter-spacing:.3px;color:#849487}
+.coach-state{font-size:11px;line-height:1.55;color:#9eac9f;margin:0}
+.coach-error{color:#f2c879}
+@media(max-width:850px){.findings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.findings{grid-template-columns:1fr}.coach-panel{padding:14px}}
