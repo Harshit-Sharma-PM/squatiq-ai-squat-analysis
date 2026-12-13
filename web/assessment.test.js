@@ -46,10 +46,14 @@ test("broad bottom plateaus are counted once each",()=>{
   }
   assert.equal(detectRepetitions(rows).count,2);
 });
-test("boundary-start candidate is retained only with a visible return toward standing",()=>{
+test("rejects a partial squat already in progress at the clip boundary",()=>{
   const result=detectRepetitions(makeRows([0.05,3.0],[.4,.4],5,10));
-  assert.equal(result.count,2);
-  assert.equal(result.candidates[0].boundaryStart,true);
+  assert.equal(result.count,1);
+  assert.ok(result.candidates[0].bottomTime>2.5);
+});
+test("rejects a final descent with no observed return toward standing",()=>{
+  const result=detectRepetitions(makeRows([3.0,5.8],[.4,.4],6,10));
+  assert.ok(result.count<=1);
 });
 test("same sampled signal always returns the same candidate timestamps",()=>{
   const rows=makeRows([1.5,4.5],[.38,.36],6,10);
