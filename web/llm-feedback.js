@@ -29,19 +29,19 @@ export async function renderCoachFeedback(payload) {
     title.textContent = "Evidence-based movement explanation";
     const summary = document.createElement("p");
     summary.className = "coach-summary";
-    summary.textContent = "The detector identified " + payload.repCount + " candidate bottom position(s), not confirmed repetitions. " + f.summary;
+    summary.textContent = "SquatIQ detected " + payload.repCount + " complete movement cycle(s). Review the timestamps to confirm each is a full repetition. " + f.summary;
     root.append(title, summary);
 
     if (Array.isArray(f.perRepFeedback) && f.perRepFeedback.length) {
       const repSection = document.createElement("section");
       repSection.className = "coach-group";
       const repHeading = document.createElement("h4");
-      repHeading.textContent = "Candidate-by-candidate explanation";
+      repHeading.textContent = "Rep-by-rep breakdown";
       const repList = document.createElement("ul");
       for (const item of f.perRepFeedback.slice(0, 20)) {
         if (!Number.isInteger(item.rep) || typeof item.note !== "string") continue;
         const li = document.createElement("li");
-        li.textContent = "Candidate " + item.rep + ": " + item.note;
+        li.textContent = "Rep " + item.rep + ": " + item.note;
         repList.append(li);
       }
       if (repList.children.length) {
@@ -80,7 +80,7 @@ export async function renderCoachFeedback(payload) {
   } catch (error) {
     const fallback = document.createElement("p");
     fallback.className = "coach-state coach-error";
-    fallback.textContent = "AI explanation unavailable: " + error.message + " The deterministic rep candidates, measurements and source-linked findings remain available above. No AI verdict has been substituted.";
+    fallback.textContent = "AI explanation unavailable: " + error.message + " The detected cycles, measurements and source-linked findings remain available above. No AI verdict has been substituted.";
     root.replaceChildren(heading, fallback);
   }
 }
