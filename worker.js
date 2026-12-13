@@ -15,6 +15,8 @@ export default {
     if (url.pathname !== "/api/feedback") return env.ASSETS.fetch(request);
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
     if (!env.AI) return json({ error: "The AI service is not configured yet." }, 503);
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > 16000) return json({ error: "Assessment payload is too large." }, 413);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON request." }, 400); }
