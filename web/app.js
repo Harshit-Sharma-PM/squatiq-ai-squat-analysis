@@ -4,7 +4,7 @@ import { average, selectSide, jointAngle, detectRepetitions, classifyDepth, clas
 const $=id=>document.getElementById(id);
 const input=$("videoInput"),video=$("video"),canvas=$("overlay"),ctx=canvas.getContext("2d"),stage=$("stage");
 const analyzeBtn=$("analyzeBtn"),resetBtn=$("resetBtn");
-let videoUrl=null,landmarker=null,busy=false,rows=[],lastDrawn=-1,skill=null;
+let videoUrl=null,landmarker=null,busy=false,rows=[],lastDrawn=-1,skill=null,selectedPerson=null;
 const skillReady=fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Assessment skill unavailable");return r.json();}).then(data=>{skill=data;return data;});
 function sourceLabel(id){const c=skill?.criteria?.find(x=>x.id===id);return c?"Reference page(s): "+c.source_pages.join(", "):"Reference source unavailable";}
 
@@ -42,6 +42,47 @@ function drawAtCurrentTime(){
  let best=null,delta=Infinity;
  for(const r of rows){const d=Math.abs(r.time-video.currentTime);if(d<delta){delta=d;best=r;}}
  drawRow(delta<=.55?best:null);
+}
+function personSignature(landmarks){
+ const ids=[11,12,23,24],pts=ids.map(i=>landmarks[i]).filter(p=>p&&(p.visibility??0)>.45);
+ if(pts.length<3)return null;
+ const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+ const shoulderY=(landmarks[11].y+landmarks[12].y)/2,hipY=(landmarks[23].y+landmarks[24].y)/2;
+ const shoulderX=(landmarks[11].x+landmarks[12].x)/2,hipX=(landmarks[23].x+landmarks[24].x)/2;
+ const scale=Math.max(.04,Math.hypot(shoulderX-hipX,shoulderY-hipY));
+ return {x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2,scale,torsoX:(shoulderX+hipX)/2,torsoY:(shoulderY+hipY)/2};
+}
+function drawCandidates(poses){
+ const w=video.videoWidth,h=video.videoHeight,sw=stage.clientWidth,sh=stage.clientHeight,scale=Math.min(sw/w,sh/h),dw=w*scale,dh=h*scale;
+ canvas.width=w;canvas.height=h;canvas.style.width=dw+"px";canvas.style.height=dh+"px";canvas.style.left=((sw-dw)/2)+"px";canvas.style.top=((sh-dh)/2)+"px";
+ ctx.clearRect(0,0,w,h);
+ poses.forEach((landmarks,i)=>{
+  ctx.strokeStyle=["#b7f36b","#65d8ff","#ffca68","#d9a0ff","#ff8d8d"][i%5];ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=Math.max(2,w/350);
+  for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if((p.visibility??0)>.45&&(q.visibility??0)>.45){ctx.beginPath();ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(q.x*w,q.y*h);ctx.stroke();}}
+  const sig=personSignature(landmarks);if(sig){ctx.font="bold "+Math.max(18,w/28)+"px sans-serif";ctx.fillText(String(i+1),sig.x*w,sig.y*h);}
+ });
+}
+function choosePerson(poses){
+ if(poses.length===1)return 0;
+ drawCandidates(poses);
+ const picker=$("personPicker");picker.hidden=false;
+ picker.innerHTML='<div class="picker-title">Multiple people detected. Select the person performing the squat:</div><div class="picker-options">'+poses.map((_,i)=>'<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+'</button>').join("")+'</div><p class="picker-help">Choose the lifter, not a spotter. SquatIQ will stop if it cannot reliably follow this person.</p>';
+ return new Promise(resolve=>{
+  picker.querySelectorAll("[data-person]").forEach(btn=>btn.addEventListener("click",()=>{picker.hidden=true;resolve(Number(btn.dataset.person));},{once:true}));
+ });
+}
+function matchPerson(poses,reference){
+ const candidates=poses.map((landmarks,index)=>({index,signature:personSignature(landmarks)})).filter(x=>x.signature);
+ if(!candidates.length)return null;
+ const scored=candidates.map(c=>{
+  const a=c.signature,b=reference;
+  const distance=Math.hypot(a.torsoX-b.torsoX,a.torsoY-b.torsoY);
+  const ratio=a.scale/b.scale;
+  return {...c,distance,ratio,score:distance+Math.abs(Math.log(ratio))*.08};
+ }).filter(c=>c.distance<.22&&c.ratio>.55&&c.ratio<1.8).sort((a,b)=>a.score-b.score);
+ if(!scored.length)return null;
+ if(scored.length>1&&Math.abs(scored[0].score-scored[1].score)<.025)return null;
+ return scored[0];
 }
 function frameRow(landmarks,time){
  const picked=selectSide(landmarks),[shoulder,hip,knee,ankle]=picked.ids;
@@ -92,21 +133,30 @@ async function analyze(){
   const fps=6,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));ac.width=Math.round(video.videoWidth*scale);ac.height=Math.round(video.videoHeight*scale);
   if(!ac.width||!ac.height)throw new Error("Video dimensions are unavailable.");
-  let frame=0,lastTimestamp=0;
+  let frame=0,lastTimestamp=0,identity=null,targetIndex=null;
   for(let t=0;t<duration;t+=step){
    if(Math.abs(video.currentTime-t)>.02)await timeout(new Promise((res,rej)=>{const done=()=>res();video.addEventListener("seeked",done,{once:true});video.currentTime=t;}),10000,"Video seek");
    ax.drawImage(video,0,0,ac.width,ac.height);
    const timestamp=Math.max(performance.now(),lastTimestamp+1);lastTimestamp=timestamp;
-   const detection=model.detectForVideo(ac,timestamp);
-   const poses=detection.landmarks||[];
-   if(poses.length>1){
-    throw new Error("Multiple people detected at "+clock(t)+". SquatIQ stopped rather than analyse the wrong person. Crop the video so only the target lifter is visible, then upload it again.");
+   const detection=model.detectForVideo(ac,timestamp),poses=detection.landmarks||[];
+   if(frame===0){
+    if(!poses.length)throw new Error("No person was detected in the first sampled frame. Choose a clip where the lifter is clearly visible at the start.");
+    targetIndex=await choosePerson(poses);
+    identity=personSignature(poses[targetIndex]);
+    if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks. Choose a clearer frame.");
+   }else if(poses.length){
+    const match=matchPerson(poses,identity);
+    if(!match)throw new Error("Target-person tracking became ambiguous or was lost at "+clock(t)+". Analysis stopped to avoid mixing another person's movement. Use a clearer clip or crop.");
+    targetIndex=match.index;identity=match.signature;
+   }else{
+    throw new Error("No person was detected at "+clock(t)+". Analysis stopped because target identity could not be maintained.");
    }
-   if(poses.length===1)rows.push(frameRow(poses[0],t));
+   if(poses[targetIndex])rows.push(frameRow(poses[targetIndex],t));
    frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
-   status("Analysing "+frame+" of "+total+" sampled frames…");
+   status("Tracking selected lifter · analysing "+frame+" of "+total+" sampled frames…");
    await new Promise(r=>setTimeout(r,0));
   }
+  $("personPicker").hidden=true;
   findings();video.currentTime=0;drawAtCurrentTime();
   status("Analysis complete. Review timestamped candidate evidence. No reference-based pass/fail verdict is issued where the required landmarks are unavailable.");
  }catch(e){console.error(e);status("Analysis could not finish: "+e.message);}
@@ -115,7 +165,7 @@ async function analyze(){
 function clearVideo(){
  if(busy)return;
  video.pause();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;video.removeAttribute("src");video.load();input.value="";rows=[];
- stage.classList.remove("has-video");$("stageHud").hidden=true;$("fileName").textContent="No video selected";
+ $("personPicker").hidden=true;stage.classList.remove("has-video");$("stageHud").hidden=true;$("fileName").textContent="No video selected";
  ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("progressBar").style.width="0%";$("frameClock").textContent="00:00";$("poseStatus").textContent="POSE DETECTION READY";
  $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Choose a video to begin a new analysis.</p></div>';
@@ -123,12 +173,12 @@ function clearVideo(){
 }
 function loadFile(file){
  if(!file)return;if(!file.type.startsWith("video/")){status("Choose an MP4, MOV or WebM video.");return;}
- if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(videoUrl)URL.revokeObjectURL(videoUrl);$("personPicker").hidden=true;videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
  $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
- status("Video selected. Up to 45 seconds; full body and one lifter visible; fixed side view recommended. Video stays in this browser.");
+ status("Video selected. Up to 45 seconds. If multiple people appear, select the lifter when prompted. Keep the lifter visible throughout.");
 }
 input.addEventListener("change",()=>loadFile(input.files?.[0]));
 ["dragenter","dragover"].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.add("drag-over");}));
