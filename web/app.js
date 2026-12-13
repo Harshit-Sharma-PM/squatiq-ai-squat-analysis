@@ -142,7 +142,7 @@ function findings(){
  const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid);
  const angles=valid.map(r=>r.kneeAngle).filter(Number.isFinite);
  const avg=average(valid.map(r=>r.confidence));
- $("repCount").innerHTML=rep.count+'<small> candidate reps</small>'; $("repRing").textContent=rep.count;
+ $("repCount").innerHTML=rep.count+'<small> candidate cycles</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
  const criteria=id=>skill?.criteria?.find(x=>x.id===id);
@@ -166,14 +166,14 @@ function findings(){
   return {rep:i+1,bottomTime:candidate.bottomTime,kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
  });
  if(repEvidence.length){
-  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Rep "+x.rep+": "+clock(x.bottomTime)).join(" · ")+" — verify each timestamp against the video."]);
+  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Candidate "+x.rep+": "+clock(x.bottomTime)).join(" · ")+" — these are not confirmed repetitions; review each timestamp against the video."]);
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
-   items.push(["Rep "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clock(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
-   items.push(["Rep "+x.rep+" · Bar path","CANNOT ASSESS","At "+clock(x.bottomTime)+": the barbell and midfoot reference points are not independently tracked, so bar-over-midfoot cannot be checked.","SQ003"]);
-   items.push(["Rep "+x.rep+" · Torso inclination","2D ESTIMATE ONLY","At "+clock(x.bottomTime)+": shoulder-to-hip inclination is approximately "+torsoText+". The reference provides no numeric pass/fail threshold for this angle.","SQ002"]);
-   items.push(["Rep "+x.rep+" · Knee angle","2D ESTIMATE", "At "+clock(x.bottomTime)+": knee angle is "+angleText+". This is an image-space estimate, not a document-defined pass/fail criterion."]);
+   items.push(["Candidate "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clock(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
+   items.push(["Candidate "+x.rep+" · Bar path","CANNOT ASSESS","At "+clock(x.bottomTime)+": the barbell and midfoot reference points are not independently tracked, so bar-over-midfoot cannot be checked.","SQ003"]);
+   items.push(["Candidate "+x.rep+" · Torso inclination","2D ESTIMATE ONLY","At "+clock(x.bottomTime)+": shoulder-to-hip inclination is approximately "+torsoText+". The reference provides no numeric pass/fail threshold for this angle.","SQ002"]);
+   items.push(["Candidate "+x.rep+" · Knee angle","2D ESTIMATE", "At "+clock(x.bottomTime)+": knee angle is "+angleText+". This is an image-space estimate, not a document-defined pass/fail criterion."]);
   });
  }
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
@@ -259,14 +259,14 @@ function clearVideo(){
  video.pause();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;video.removeAttribute("src");video.load();input.value="";rows=[];
  $("personPicker").hidden=true;stage.classList.remove("has-video");$("stageHud").hidden=true;$("fileName").textContent="No video selected";
  ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("progressBar").style.width="0%";$("frameClock").textContent="00:00";$("poseStatus").textContent="POSE DETECTION READY";
- $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
+ $("repCount").innerHTML="—<small> candidate cycles</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Choose a video to begin a new analysis.</p></div>';
  analyzeBtn.disabled=true;resetBtn.disabled=true;status("Video removed. Choose another video to start a new analysis.");
 }
 function loadFile(file){
  if(!file)return;if(!file.type.startsWith("video/")){status("Choose an MP4, MOV or WebM video.");return;}
  if(videoUrl)URL.revokeObjectURL(videoUrl);$("personPicker").hidden=true;videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
- $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
+ $("repCount").innerHTML="—<small> candidate cycles</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
