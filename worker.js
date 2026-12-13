@@ -76,8 +76,9 @@ ${JSON.stringify(evidence)}`;
           { role: "system", content: "Return only the requested JSON. Never add unsupported coaching claims." },
           { role: "user", content: prompt }
         ],
-        max_tokens: 420,
-        temperature: 0.15
+        max_completion_tokens: 420,
+        temperature: 0.15,
+        reasoning_effort: "low"
       });
       const raw = typeof result === "string" ? result :
         typeof result?.response === "string" ? result.response :
