@@ -58,7 +58,7 @@ export function detectRepetitions(rows){
     while(i+1<values.length&&values[i+1]>=threshold)i++;
     const end=i;
     const episodeDuration=times[end]-times[start];
-    if(episodeDuration>=minEpisodeDuration){
+    if(episodeDuration>=minEpisodeDuration&&end<values.length-1){
       const peakValue=Math.max(...values.slice(start,end+1));
       const peakIndices=[];
       for(let j=start;j<=end;j++)if(values[j]>=peakValue-0.002)peakIndices.push(j);
