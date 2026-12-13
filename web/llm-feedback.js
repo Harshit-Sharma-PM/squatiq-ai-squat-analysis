@@ -36,7 +36,7 @@ export async function renderCoachFeedback(payload) {
       const repSection = document.createElement("section");
       repSection.className = "coach-group";
       const repHeading = document.createElement("h4");
-      repHeading.textContent = "Rep-by-rep explanation";
+      repHeading.textContent = "Candidate-by-candidate explanation";
       const repList = document.createElement("ul");
       for (const item of f.perRepFeedback.slice(0, 20)) {
         if (!Number.isInteger(item.rep) || typeof item.note !== "string") continue;
