@@ -177,7 +177,7 @@ async function analyze(){
   if(video.readyState<2)await timeout(new Promise((res,rej)=>{video.addEventListener("loadeddata",res,{once:true});video.addEventListener("error",()=>rej(new Error("Browser could not decode this video.")),{once:true});}),15000,"Video decoding");
   const duration=video.duration;if(!Number.isFinite(duration)||duration<=0)throw new Error("Video duration could not be read.");
   if(duration>45)throw new Error("For this beta, videos must be 45 seconds or shorter. Trim the clip and retry.");
-  const fps=6,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
+  const fps=10,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));ac.width=Math.round(video.videoWidth*scale);ac.height=Math.round(video.videoHeight*scale);
   if(!ac.width||!ac.height)throw new Error("Video dimensions are unavailable.");
   let frame=0,lastTimestamp=0,identity=null,targetIndex=null,missedFrames=0;
