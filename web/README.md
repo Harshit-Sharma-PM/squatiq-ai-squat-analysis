@@ -20,13 +20,17 @@ The app loads MediaPipe Tasks Vision and the pose landmark model from public CDN
 
 ## Current prototype scope and caveats
 
-- One-person pose detection using the MediaPipe Lite pose model.
-- Side-view oriented knee angle estimate from shoulder/hip/knee/ankle landmarks.
-- Candidate repetition count using a simple hip-position state machine.
-- Overlay of detected pose landmarks and bones.
+- One-person pose detection using the MediaPipe Lite pose model (the app cannot guarantee identity in a crowded scene; record one lifter only).
+- Three pose samples per second, downscaled to a maximum 640-pixel long edge; clips are limited to 45 seconds in this beta.
+- Per-frame shoulder/hip/knee/ankle visibility gating before a knee-angle estimate or movement sample is accepted.
+- Conservative candidate-rep state machine requiring a complete down/bottom/up sequence and continuous valid samples. Candidate counts require visual confirmation.
+- Timestamp-synchronized pose overlay that follows playback and seeking of the uploaded video.
+- Runtime assessment skill in `skill.json`, separate from application code, with source-page references and explicit cannot-assess rules.
+- Depth is deliberately marked cannot assess: the reference defines depth using the hip-crease apex and top of the patella, which are not directly identified by the current MediaPipe joint-centre landmarks.
+- Bar path is deliberately marked cannot assess until the barbell and midfoot are independently tracked.
 - No AI-generated coaching verdicts and no LLM integration.
 
-The 2D angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation and landmark error affect it. Rep counting is heuristic and requires visual confirmation. This is an experimental product prototype, not medical advice, competition judging or a replacement for a qualified coach.
+The 2D angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation, crowded backgrounds and landmark error affect it. The model's single-person output may lock onto the wrong visible person/object in difficult scenes; visibility gating reduces but does not eliminate this risk. Rep counting is heuristic and requires visual confirmation. The app does not yet satisfy all assignment requirements: barbell tracking, validated hip-crease/patella depth landmarks, torso-angle reporting and per-repetition standard verdicts remain unfinished. This is an experimental product prototype, not medical advice, competition judging or a replacement for a qualified coach.
 
 ## Privacy
 
