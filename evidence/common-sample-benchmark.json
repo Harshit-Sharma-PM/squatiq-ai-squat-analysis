@@ -5,49 +5,13 @@
   "duration_seconds": 20,
   "frame_rate": 30,
   "resolution": "476x792",
-  "expected_visible_repetitions": 4,
-  "manual_visual_review": {
-    "reviewed_timestamps_seconds": [
-      0,
-      1,
-      2,
-      3,
-      4,
-      6,
-      8,
-      10,
-      12,
-      14,
-      16,
-      18
-    ],
-    "bottom_position_windows_seconds": [
-      [
-        0,
-        1.2
-      ],
-      [
-        3.8,
-        4.6
-      ],
-      [
-        7.8,
-        8.4
-      ],
-      [
-        11.8,
-        12.4
-      ],
-      [
-        15.8,
-        16.6
-      ]
-    ],
-    "standing_between_cycles_observed": true,
-    "notes": "Frame-by-frame review of the exact 20-second source recording shows the clip begins with the lifter already at a bottom position, followed by four additional descents to bottom near 4, 8, 12 and 16 seconds. The first is a clip-start bottom position with no observed descent before it; four complete descent-bottom-return cycles are visible within the clip. Times are approximate visual review anchors, not machine-derived ground truth."
+  "expected_visible_repetitions": 2,
+  "ground_truth": {
+    "expected_complete_repetitions": 2,
+    "basis": "User's direct clarification after reviewing the app output: the original YouTube video contains exactly two squat repetitions. The longer screen recording includes additional elapsed screen-recording time and must not be interpreted as additional squat repetitions.",
+    "timestamp_anchors": null,
+    "timestamp_note": "Exact start/end timestamps for the two original-video repetitions have not yet been independently re-annotated. Do not infer timestamps from the previous five-candidate output."
   },
-  "expected_detector_count": 2,
-  "validation_status": "manual-source-review-complete; browser MediaPipe end-to-end rerun still required",
-  "important": "Do not hardcode these counts. Expected benchmark is 5 candidate bottom positions including one clip-start position, with 4 complete cycles observable. Use this manifest as a regression benchmark; confirm detector timestamps on the exact recording.",
-  "expected_candidate_bottom_positions": 5
+  "validation_status": "ground-truth-count-confirmed-by-user; exact-frame-annotation-and-browser-rerun-pending",
+  "important": "Two is the expected result for this specific source recording, not a hardcoded output. The general detector must count only complete descent-bottom-ascent cycles, ignore clip-start bottom positions, pauses, duplicate bottom frames and small tracking oscillations, and be validated against this exact video. Do not substitute stock footage or synthetic signals."
 }
