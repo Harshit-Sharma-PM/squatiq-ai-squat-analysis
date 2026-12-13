@@ -52,9 +52,9 @@
         <aside class="insights">
           <div class="panel score-panel">
             <div class="panel-heading"><div><span class="step">02</span><h2>Session snapshot</h2></div><span class="muted-tag">READY</span></div>
-            <div class="rep-display"><div><span class="metric-label">CANDIDATE BOTTOM POSITIONS</span><div class="rep-number" id="repCount">—<small> candidate cycles</small></div></div><div class="rep-ring"><span id="repRing">0</span><small>COUNT</small></div></div>
+            <div class="rep-display"><div><span class="metric-label">DETECTED SQUAT CYCLES</span><div class="rep-number" id="repCount">—<small> detected cycles</small></div></div><div class="rep-ring"><span id="repRing">0</span><small>COUNT</small></div></div>
             <div class="metric-grid">
-              <div class="metric"><span class="metric-label">MINIMUM SAMPLED KNEE ANGLE (2D)</span><strong id="kneeAngle">—<small>°</small></strong><span class="metric-note">Across sampled frames; not necessarily at a candidate bottom.</span></div>
+              <div class="metric"><span class="metric-label">LOWEST OBSERVED KNEE ANGLE (2D)</span><strong id="kneeAngle">—<small>°</small></strong><span class="metric-note">Lowest angle across all sampled frames; not necessarily at the bottom of a rep.</span></div>
               <div class="metric"><span class="metric-label">LANDMARK VISIBILITY</span><strong id="visibility">—<small>%</small></strong><span class="metric-note">Mean visibility score for selected shoulder–hip–knee–ankle landmarks; not accuracy or identity confidence</span></div>
             </div>
           </div>
@@ -72,7 +72,7 @@
 
       <section class="method-note">
         <span class="note-icon">i</span>
-        <div><strong>What this analysis can — and cannot — tell you</strong><p>SquatIQ samples video in your browser. Rep counts are candidates, not confirmed repetitions. The reference depth test requires the hip-crease apex and top of the patella; current pose landmarks do not identify those points, so depth is marked cannot assess. Bar path is also unavailable until the bar and midfoot are tracked. Not competition judging or medical advice.</p></div>
+        <div><strong>What this analysis can — and cannot — tell you</strong><p>SquatIQ samples video in your browser. Cycle counts are movement detections, not guaranteed repetitions. Review the timestamps against your video. The reference depth test requires the hip-crease apex and top of the patella; current pose landmarks do not identify those points, so depth is marked cannot assess. Bar path is also unavailable until the bar and midfoot are tracked. Not competition judging or medical advice.</p></div>
       </section>
     </main>
     <footer><span>SquatIQ <span class="footer-muted">· Movement intelligence, made more accessible.</span></span><span>VIDEO IS NOT UPLOADED TO A SERVER</span></footer>
