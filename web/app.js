@@ -6,6 +6,7 @@ const input=$("videoInput"),video=$("video"),canvas=$("overlay"),ctx=canvas.getC
 const analyzeBtn=$("analyzeBtn"),resetBtn=$("resetBtn");
 let videoUrl=null,landmarker=null,busy=false,rows=[],lastDrawn=-1,skill=null;
 const skillReady=fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Assessment skill unavailable");return r.json();}).then(data=>{skill=data;return data;});
+const skillReady=fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Assessment skill unavailable");return r.json();}).then(data=>{skill=data;return data;});
 function sourceLabel(id){const c=skill?.criteria?.find(x=>x.id===id);return c?"Reference page(s): "+c.source_pages.join(", "):"Reference source unavailable";}
 
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
@@ -64,6 +65,10 @@ function findings(){
  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
  ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is not a calibrated measurement and is not a depth verdict.":"No reliable knee-angle estimate was available.","SQ002"]
  ];
+ const depthRule=skill?.criteria?.find(c=>c.id==="SQ001");
+ const barRule=skill?.criteria?.find(c=>c.id==="SQ003");
+ if(depthRule)items.push(["Reference depth criterion","CANNOT ASSESS",depthRule.reason+" Reference pages: "+depthRule.source_pages.join(", ")+"."]);
+ if(barRule)items.push(["Reference bar-path criterion","CANNOT ASSESS",barRule.rule+" Reference pages: "+barRule.source_pages.join(", ")+"."]);
  if(rep.candidates.length)items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
  $("poseStatus").textContent="ANALYSIS COMPLETE";
@@ -72,6 +77,7 @@ async function analyze(){
  if(busy)return;busy=true;analyzeBtn.disabled=true;resetBtn.disabled=true;rows=[];
  $("progressTrack").hidden=false;$("progressBar").style.width="0%";
  try{
+  await skillReady;
   await skillReady;
   const model=await loadModel();video.pause();
   if(video.readyState<2)await timeout(new Promise((res,rej)=>{video.addEventListener("loadeddata",res,{once:true});video.addEventListener("error",()=>rej(new Error("Browser could not decode this video.")),{once:true});}),15000,"Video decoding");
@@ -112,4 +118,4 @@ video.addEventListener("timeupdate",drawAtCurrentTime);video.addEventListener("s
 window.addEventListener("resize",drawAtCurrentTime);
 resetBtn.addEventListener("click",()=>{video.pause();video.currentTime=0;rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("poseStatus").textContent="POSE DETECTION READY";$("frameClock").textContent="00:00";$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Analysis reset. Run it again when ready.</p></div>';status("Analysis reset.");});
 window.addEventListener("beforeunload",()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);});
-fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Skill unavailable");return r.json();}).then(data=>{skill=data;}).catch(e=>{console.warn("Assessment skill could not load",e);status("Assessment skill could not load. Reload before analysing.");});
+skillReady.catch(e=>{console.warn("Assessment skill could not load",e);status("Assessment skill could not load. Reload before analysing.");});
