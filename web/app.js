@@ -142,32 +142,46 @@ function findings(){
  const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid);
  const angles=valid.map(r=>r.kneeAngle).filter(Number.isFinite);
  const avg=average(valid.map(r=>r.confidence));
- $("repCount").innerHTML=rep.count+'<small> candidate reps</small>';$("repRing").textContent=rep.count;
+ $("repCount").innerHTML=rep.count+'<small> candidate reps</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
+ const criteria=id=>skill?.criteria?.find(x=>x.id===id);
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
-  ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
+  ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence measures landmark visibility, not identity certainty."],
   ["Repetition count",rep.status.toUpperCase(),rep.reason],
-  ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(x=>x.id==="SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
-  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(x=>x.id==="SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
+  ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
+  ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
   ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
-  ["Torso inclination","CANNOT ASSESS","A validated shoulder-to-hip torso angle is not calculated by this prototype.","SQ002"]
+  ["Torso inclination","2D ESTIMATE ONLY","A shoulder-to-hip inclination estimate is available per candidate repetition where landmarks are visible. The reference supplies no numeric pass/fail threshold.","SQ002"]
  ];
  ["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].forEach(id=>{
-  const x=skill?.criteria?.find(v=>v.id===id);
-  if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
+  const x=criteria(id);if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
  });
- if(rep.candidates.length){
-  items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((x,i)=>"Rep "+(i+1)+": "+clock(x.bottomTime)).join(" · ")+" — verify against the video."]);
-  rep.candidates.forEach((candidate,i)=>{
-   const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
-   items.push(["Rep "+(i+1)+" evidence · "+clock(candidate.bottomTime),"CANDIDATE","Candidate bottom frame at "+clock(candidate.bottomTime)+". Knee angle estimate: "+(Number.isFinite(nearest.kneeAngle)?nearest.kneeAngle+"° (2D only)":"unavailable")+". Depth: cannot assess because the hip-crease apex and top of patella are not identified by the pose model.","SQ001"]);
+ const repEvidence=rep.candidates.map((candidate,i)=>{
+  const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
+  const pts=nearest?.landmarks||[];
+  const shoulder=pts[nearest?.ids?.[0]],hip=pts[nearest?.ids?.[1]];
+  const torsoAngle=shoulder&&hip?Math.round(Math.atan2(Math.abs(shoulder.x-hip.x),Math.max(.0001,Math.abs(shoulder.y-hip.y)))*180/Math.PI):null;
+  return {rep:i+1,bottomTime:candidate.bottomTime,kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
+ });
+ if(repEvidence.length){
+  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Rep "+x.rep+": "+clock(x.bottomTime)).join(" · ")+" — verify each timestamp against the video."]);
+  repEvidence.forEach(x=>{
+   const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
+   const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
+   const evidence="Bottom candidate at "+clock(x.bottomTime)+". Knee angle: "+angleText+". Torso inclination: "+torsoText+". Depth and bar path cannot be assessed with current landmarks.";
+   items.push(["Rep "+x.rep+" · "+clock(x.bottomTime),"CANDIDATE",evidence,"SQ001"]);
   });
  }
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
- const minimumAngle=angles.length?Math.min(...angles):null;
- renderCoachFeedback({repCount:rep.count,repetitionStatus:rep.status,repetitionNote:rep.reason,minKneeAngle:minimumAngle,confidence:avg,validFrames:valid.length,totalFrames:rows.length,findings:items.slice(0,14).map(([name,status,evidence])=>({name,status,evidence}))});
+ renderCoachFeedback({
+  repCount:rep.count,repetitionStatus:rep.status,repetitionNote:rep.reason,
+  minKneeAngle:angles.length?Math.min(...angles):null,confidence:avg,
+  validFrames:valid.length,totalFrames:rows.length,
+  findings:items.slice(0,14).map(([name,status,evidence])=>({name,status,evidence})),
+  repetitions:repEvidence
+ });
  $("poseStatus").textContent="ANALYSIS COMPLETE";
 }
 async function analyze(){
