@@ -14,11 +14,10 @@ function makeRows(centres, amplitudes, duration=14, fps=10, noise=[]) {
   return rows;
 }
 
-test("detects five repetitions with varying depth",()=>{
-  const result=detectRepetitions(makeRows([1.55,5.15,7.15,9.25,12.0],[.38,.35,.42,.33,.40]));
-  assert.equal(result.count,5);
+test("detects five complete repetitions with varying depth",()=>{
+  assert.equal(detectRepetitions(makeRows([1.55,5.15,7.15,9.25,12.0],[.38,.35,.42,.33,.40])).count,5);
 });
-test("detects five faster repetitions with different depths",()=>{
+test("detects faster complete repetitions with different depths",()=>{
   const result=detectRepetitions(makeRows([1.0,2.1,3.2,4.3,5.4],[.34,.40,.31,.38,.35],7.2,10));
   assert.equal(result.count,5);
   assert.equal(result.status,"candidate");
@@ -30,7 +29,7 @@ test("does not invent reps from a stationary clip",()=>{
 test("returns inconclusive when pose samples are insufficient",()=>{
   assert.equal(detectRepetitions(makeRows([1.5],[.4]).slice(0,5)).status,"inconclusive");
 });
-test("rep detector handles longer pauses and varied squat tempos",()=>{
+test("handles longer pauses and varied squat tempos",()=>{
   assert.equal(detectRepetitions(makeRows([1.7,5.4,8.0,11.3],[.38,.34,.40,.36],14,10)).count,4);
 });
 test("two clear reps are not inflated by small hip-tracking oscillations",()=>{
@@ -46,14 +45,18 @@ test("broad bottom plateaus are counted once each",()=>{
   }
   assert.equal(detectRepetitions(rows).count,2);
 });
-test("retains a clip-start bottom position but marks it incomplete",()=>{
+test("does not count a clip-start bottom position as a completed rep",()=>{
   const result=detectRepetitions(makeRows([0.05,3.0],[.4,.4],5,10));
-  assert.equal(result.count,2);
-  assert.equal(result.candidates[0].boundaryStart,true);
+  assert.equal(result.count,1);
+  assert.equal(result.candidates[0].boundaryStart,false);
 });
-test("rejects a final descent with no observed return toward standing",()=>{
+test("rejects a final descent with no observed return to standing",()=>{
   const result=detectRepetitions(makeRows([3.0,5.8],[.4,.4],6,10));
-  assert.ok(result.count<=1);
+  assert.equal(result.count,1);
+});
+test("two actual repetitions remain two despite a long recording window",()=>{
+  const rows=makeRows([4.0,12.0],[.38,.38],20,10,[{centre:7.8,amplitude:.025,width:.16},{centre:8.4,amplitude:.02,width:.18}]);
+  assert.equal(detectRepetitions(rows).count,2);
 });
 test("same sampled signal always returns the same candidate timestamps",()=>{
   const rows=makeRows([1.5,4.5],[.38,.36],6,10);
