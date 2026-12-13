@@ -20,7 +20,7 @@ The app loads MediaPipe Tasks Vision and the pose landmark model from public CDN
 
 ## Current prototype scope and caveats
 
-- Multi-person screening requests up to five pose detections per sampled frame. If more than one person is detected in any sampled frame, analysis stops with a clear message instead of silently assigning measurements to a potentially incorrect person. This is a fail-safe, not identity tracking or manual target selection; the current beta therefore requires a tightly cropped clip with only the target lifter visible.
+- The app requests up to five pose detections per sampled frame. If multiple people are present in the first sampled frame, the user selects the target lifter. A lightweight frame-to-frame association uses shoulder/hip torso position and scale; if the match is missing or ambiguous, analysis stops rather than switching identities. This is a prototype association heuristic, not a persistent biometric identity tracker; occlusion, crossing people, camera motion and large movement can still cause tracking loss.
 - Six pose samples per second, downscaled to a maximum 640-pixel long edge; clips are limited to 45 seconds in this beta.
 - Per-frame shoulder/hip/knee/ankle visibility gating before a knee-angle estimate or movement sample is accepted.
 - Candidate repetition detection using smoothed local hip-lowering peaks, with minimum movement prominence and spacing checks. Candidate counts and timestamps still require visual confirmation; the detector is not validated across varied lifters, camera positions or squat tempos.
