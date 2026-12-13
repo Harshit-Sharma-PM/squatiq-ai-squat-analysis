@@ -32,7 +32,7 @@
             <div class="empty-state" id="emptyState">
               <div class="upload-icon">↑</div>
               <h3>Drop your squat video here</h3>
-              <p>MP4, MOV or WebM · Side view recommended</p>
+              <p>MP4, MOV or WebM · Up to 45 seconds · One lifter, full body visible, fixed side view</p>
               <label class="upload-button" for="videoInput">Choose video</label>
               <input class="file-input" id="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" />
             </div>
@@ -53,8 +53,8 @@
             <div class="panel-heading"><div><span class="step">02</span><h2>Session snapshot</h2></div><span class="muted-tag">READY</span></div>
             <div class="rep-display"><div><span class="metric-label">REPS DETECTED</span><div class="rep-number" id="repCount">—<small> reps</small></div></div><div class="rep-ring"><span id="repRing">0</span><small>COUNT</small></div></div>
             <div class="metric-grid">
-              <div class="metric"><span class="metric-label">MIN KNEE ANGLE</span><strong id="kneeAngle">—<small>°</small></strong><span class="metric-note">Observed frames</span></div>
-              <div class="metric"><span class="metric-label">POSE VISIBILITY</span><strong id="visibility">—<small>%</small></strong><span class="metric-note">Landmark confidence</span></div>
+              <div class="metric"><span class="metric-label">MIN KNEE ANGLE (2D)</span><strong id="kneeAngle">—<small>°</small></strong><span class="metric-note">Observed frames</span></div>
+              <div class="metric"><span class="metric-label">LANDMARK CONFIDENCE</span><strong id="visibility">—<small>%</small></strong><span class="metric-note">Average confidence of selected shoulder–hip–knee–ankle chain</span></div>
             </div>
           </div>
           <div class="panel findings-panel">
@@ -66,7 +66,7 @@
 
       <section class="method-note">
         <span class="note-icon">i</span>
-        <div><strong>What this analysis can — and cannot — tell you</strong><p>SquatIQ uses browser-based pose landmarks to estimate movement patterns. Knee angle is a 2D estimate and can be inaccurate with camera tilt, occlusion or perspective. Rep count and observations are experimental, not competition judging, medical advice or a substitute for a qualified coach.</p></div>
+        <div><strong>What this analysis can — and cannot — tell you</strong><p>SquatIQ samples video in your browser. Rep counts are candidates, not confirmed repetitions. The reference depth test requires the hip-crease apex and top of the patella; current pose landmarks do not identify those points, so depth is marked cannot assess. Bar path is also unavailable until the bar and midfoot are tracked. Not competition judging or medical advice.</p></div>
       </section>
     </main>
     <footer><span>SquatIQ <span class="footer-muted">· Movement intelligence, made more accessible.</span></span><span>VIDEO IS NOT UPLOADED TO A SERVER</span></footer>
