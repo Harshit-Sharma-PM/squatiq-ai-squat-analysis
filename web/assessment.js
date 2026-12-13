@@ -25,66 +25,63 @@ export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
 
-/* Detect candidate squat-bottom positions from the smoothed hip-height signal.
- * Local peaks are accepted only when there is a visible trough on both sides.
- * A clip-edge movement without an approach or return is rejected. */
+/*
+ * Count complete squat cycles, not local hip-motion peaks.
+ * A cycle must leave the standing band, reach a meaningful bottom excursion,
+ * and return to the standing band. A clip that starts at the bottom is not
+ * counted because its descent is outside the recording. Remaining at/near
+ * the bottom cannot create additional repetitions; the detector must re-arm
+ * only after a return to the standing band.
+ */
 export function detectRepetitions(rows) {
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)&&Number.isFinite(r.time)).sort((a,b)=>a.time-b.time);
-  if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify candidate squat-bottom positions."};
-  const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip);
+  if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
+  const raw=valid.map(r=>r.relativeHip);
   const range=Math.max(...raw)-Math.min(...raw);
-  if(range<0.025)return {count:0,candidates:[],status:"inconclusive",reason:"Hip-motion signal was too small or unstable to distinguish candidate squat-bottom positions."};
+  if(range<0.025)return {count:0,candidates:[],status:"inconclusive",reason:"Hip-motion signal was too small or unstable to distinguish squat cycles."};
   const values=raw.map((_,i)=>{
     const from=Math.max(0,i-1),to=Math.min(raw.length-1,i+1);
     let sum=0,n=0;for(let j=from;j<=to;j++){sum+=raw[j];n++;}
     return sum/n;
   });
   const sorted=[...values].sort((a,b)=>a-b);
-  const baseline=sorted[Math.floor((sorted.length-1)*.12)];
-  const threshold=baseline+Math.max(.06,range*.34);
-  const interval=average(times.slice(1).map((t,i)=>t-times[i]));
-  const radius=Math.max(4,Math.ceil(1.6/Math.max(interval,.01)));
-  const minProminence=Math.max(.035,range*.10);
+  const baseline=sorted[Math.floor((sorted.length-1)*.15)];
+  const depthThreshold=baseline+Math.max(.06,range*.34);
+  const standingThreshold=baseline+Math.max(.035,range*.14);
+  const interval=average(valid.slice(1).map((r,i)=>r.time-valid[i].time));
+  const minCycleSeconds=Math.max(.85,interval*8);
   const candidates=[];
-  // If the clip opens at the bottom, retain that observed position but mark
-  // it as a boundary candidate because the descent is outside the recording.
-  if(values[0]>=threshold&&values[0]>values[1]){
-    const rightEnd=Math.min(values.length,1+radius);
-    const rightValues=values.slice(1,rightEnd);
-    if(rightValues.length){
-      const rightFloor=Math.min(...rightValues);
-      if(values[0]-rightFloor>=minProminence){
-        candidates.push({bottomTime:times[0],confidence:valid[0].confidence??0,prominence:values[0]-rightFloor,boundaryStart:true});
+  let state="waiting_for_standing",startTime=null,bottomTime=null,bottomValue=-Infinity,bottomConfidence=0;
+  let lastCompletion=-Infinity;
+  for(let i=0;i<values.length;i++){
+    const value=values[i],row=valid[i];
+    if(state==="waiting_for_standing"){
+      // A clip-start bottom or a sustained low position is deliberately ignored.
+      if(value<=standingThreshold){state="standing";}
+      continue;
+    }
+    if(state==="standing"){
+      if(value>=depthThreshold){
+        state="descending";startTime=row.time;bottomTime=row.time;bottomValue=value;bottomConfidence=row.confidence??0;
+      }
+      continue;
+    }
+    if(state==="descending"){
+      if(value>bottomValue){bottomValue=value;bottomTime=row.time;bottomConfidence=row.confidence??0;}
+      // A small upward fluctuation does not complete the cycle. Only a clear
+      // return to the standing band closes it.
+      if(value<=standingThreshold){
+        const duration=row.time-startTime;
+        const excursion=bottomValue-baseline;
+        if(duration>=minCycleSeconds&&excursion>=Math.max(.06,range*.34)&&bottomTime>lastCompletion){
+          candidates.push({bottomTime,confidence:bottomConfidence,prominence:excursion,boundaryStart:false,startTime,endTime:row.time});
+          lastCompletion=row.time;
+        }
+        state="standing";startTime=null;bottomTime=null;bottomValue=-Infinity;bottomConfidence=0;
       }
     }
-  }
-  let i=1;
-  while(i<values.length-1){
-    if(values[i]<threshold||values[i]<values[i-1]||values[i]<=values[i+1]){i++;continue;}
-    const peakStart=i;
-    while(i+1<values.length-1&&Math.abs(values[i+1]-values[peakStart])<.003)i++;
-    const peakEnd=i;
-    const peakIndex=Math.floor((peakStart+peakEnd)/2);
-    const leftStart=Math.max(0,peakIndex-radius),rightEnd=Math.min(values.length-1,peakIndex+radius);
-    const leftValues=values.slice(leftStart,peakIndex),rightValues=values.slice(peakIndex+1,rightEnd+1);
-    const boundaryStart=times[peakIndex]-times[0]<.30;
-    if(rightValues.length&&times[times.length-1]-times[peakIndex]>=.30&&(boundaryStart||leftValues.length)){
-      const leftFloor=leftValues.length?Math.min(...leftValues):values[peakIndex];
-      const rightFloor=Math.min(...rightValues);
-      const prominence=values[peakIndex]-rightFloor;
-      const hasApproach=boundaryStart||leftFloor<=values[peakIndex]-minProminence;
-      const hasReturn=rightFloor<=values[peakIndex]-minProminence;
-      if(hasApproach&&hasReturn&&prominence>=minProminence){
-        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence,boundaryStart};
-        const previous=candidates[candidates.length-1];
-        if(previous&&candidate.bottomTime-previous.bottomTime<Math.max(.85,4*interval)){
-          if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
-        }else candidates.push(candidate);
-      }
-    }
-    i++;
   }
   return candidates.length
-    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" candidate bottom position(s) detected from local hip-motion peaks. A clip-start position may lack an observed descent; candidates are not confirmed repetitions. Review timestamps against the source video."}
-    :{count:0,candidates:[],status:"inconclusive",reason:"No candidate bottom position had a sufficiently clear approach and return in the sampled signal. Review framing, occlusion and the skeleton overlay; do not infer a repetition from an isolated hip-motion peak."};
+    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" complete squat cycle(s) detected. Each count requires a descent to a meaningful bottom excursion and a return to the standing band. Clip-start bottom positions, pauses and repeated low-position frames are not counted. Review each timestamp against the source video."}
+    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycle returned to the standing band after a meaningful descent. Clip-start positions and incomplete movements are not counted; review framing, occlusion and the skeleton overlay."};
 }
