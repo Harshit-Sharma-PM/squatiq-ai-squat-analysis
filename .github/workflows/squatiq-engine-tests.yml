@@ -1,0 +1,21 @@
+name: SquatIQ engine tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/squatiq-engine-tests.yml"
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/squatiq-engine-tests.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: web
