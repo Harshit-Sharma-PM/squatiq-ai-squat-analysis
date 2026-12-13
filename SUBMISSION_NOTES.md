@@ -4,7 +4,7 @@
 
 SquatIQ is a browser-based prototype for reviewing a side-view barbell squat video. The user uploads a clip, the browser samples frames, MediaPipe estimates pose landmarks, the app overlays the selected body-side landmarks on the playable video, and a deterministic assessment layer produces timestamped candidate evidence.
 
-The canonical common input is the user's screen recording of the exact YouTube Shorts sample linked on page 1 of the assignment PDF: `Screen Recording 2026-12-13 181120.mp4` (20 seconds, 30 FPS, 476 × 792). Manual frame review at 7.5, 8, 10, 11.5, 12 and 14 seconds shows two separate squat cycles. Bottom-position review windows are approximately 00:07.8–00:08.4 and 00:11.8–00:12.4. The source recording is not redistributed in the repository; its evidence manifest is `evidence/common-sample-benchmark.json`.
+The canonical common input is the user's screen recording of the exact YouTube Shorts sample linked on page 1 of the assignment PDF: `Screen Recording 2026-12-13 181120.mp4` (20 seconds, 30 FPS, 476 × 792). Frame-by-frame manual review shows five visible bottom positions: the clip opens with the lifter already at the bottom, followed by positions near 4, 8, 12 and 16 seconds. The opening position has no visible descent before it, so it is a clip-start candidate rather than a complete cycle. Four complete descent-bottom-return cycles are observable within the clip. Approximate review windows are 00:00.0–00:01.2, 00:03.8–00:04.6, 00:07.8–00:08.4, 00:11.8–00:12.4 and 00:15.8–00:16.6. The source recording is not redistributed in the repository; its evidence manifest is `evidence/common-sample-benchmark.json`.
 
 Important distinction: this is manual visual review of the source recording, not a completed MediaPipe end-to-end run. Do not claim that SquatIQ's detector has matched the expected two until the exact file is uploaded to the deployed app and its timestamps are checked.
 
@@ -29,7 +29,7 @@ Important distinction: this is manual visual review of the source recording, not
 
 ## Known limits and remaining verification
 
-- Rep counts remain candidates, not validated or guaranteed counts. The common sample has a manually reviewed expected count of two; the deployed browser model still needs to be run against the exact screen recording to confirm the detected count and timestamps.
+- Rep counts remain candidates, not validated or guaranteed counts. The common sample has five manually reviewed candidate bottom positions, including one clip-start position, and four complete cycles observable in the clip. The deployed browser model still needs to be run against the exact screen recording to confirm detector timestamps and whether it separates the boundary candidate correctly.
 - Current pose landmarks do not identify the reference's hip-crease apex or top of the patella. Squat depth is therefore cannot assess, not pass/fail.
 - The barbell and midfoot are not independently tracked. Bar path is cannot assess.
 - Torso inclination is a 2D shoulder-to-hip estimate only; the reference does not define a numeric pass/fail threshold.
