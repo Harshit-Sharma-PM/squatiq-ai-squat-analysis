@@ -5,7 +5,6 @@ export function selectSide(landmarks, preferredSide=null){
   const score=ids=>average(ids.map(i=>Number(landmarks[i]?.visibility??0)));
   const side=preferredSide==="left"||preferredSide==="right"?preferredSide:(score(left)>=score(right)?"left":"right");
   const ids=side==="left"?left:right;
-  const [shoulder,hip,knee,ankle]=ids;
   const visibility=ids.map(i=>Number(landmarks[i]?.visibility??0));
   const valid=visibility.every((v,i)=>v>=Object.values(REQUIRED)[i]) &&
     ids.every(i=>Number.isFinite(landmarks[i]?.x)&&Number.isFinite(landmarks[i]?.y));
@@ -25,25 +24,49 @@ export function classifyDepth(){
 export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
+/*
+ * Detect bottom-position candidates from the selected lifter's normalized hip
+ * trajectory. A short 3-sample smoother preserves faster reps; adaptive
+ * prominence and valley-based cycle separation reduce missed adjacent reps.
+ * Output remains candidate evidence, never a confirmed rep count.
+ */
 export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
-  if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
-  const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip),range=Math.max(...raw)-Math.min(...raw);
-  if(range<0.055)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
-  const values=raw.map((_,i)=>{let sum=0,n=0;for(let j=Math.max(0,i-2);j<=Math.min(raw.length-1,i+2);j++){sum+=raw[j];n++;}return sum/n;});
-  const minProminence=Math.max(0.028,range*0.075),searchWindow=2.6,minCycleGap=0.72,candidates=[];
+  if(valid.length<10)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
+  const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip);
+  const range=Math.max(...raw)-Math.min(...raw);
+  if(range<0.045)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
+  const values=raw.map((_,i)=>{
+    const from=Math.max(0,i-1),to=Math.min(raw.length-1,i+1);
+    let sum=0,n=0;for(let j=from;j<=to;j++){sum+=raw[j];n++;}
+    return sum/n;
+  });
+  const minProminence=Math.max(0.022,range*0.055);
+  const minCycleGap=0.48;
+  const edgeGuard=Math.max(0.16,2*(times[1]-times[0]));
+  const candidates=[];
   for(let i=1;i<values.length-1;i++){
     if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
-    const t=times[i];if(t-times[0]<0.35||times[times.length-1]-t<0.35)continue;
+    const t=times[i];
+    if(t-times[0]<edgeGuard||times[times.length-1]-t<edgeGuard)continue;
+    // Search for a meaningful return toward standing on both sides of a bottom.
+    const window=Math.min(2.0,Math.max(1.0,(times[times.length-1]-times[0])*.22));
     let leftMin=Infinity,rightMin=Infinity;
-    for(let j=i-1;j>=0&&t-times[j]<=searchWindow;j--)leftMin=Math.min(leftMin,values[j]);
-    for(let j=i+1;j<values.length&&times[j]-t<=searchWindow;j++)rightMin=Math.min(rightMin,values[j]);
+    for(let j=i-1;j>=0&&t-times[j]<=window;j--)leftMin=Math.min(leftMin,values[j]);
+    for(let j=i+1;j<values.length&&times[j]-t<=window;j++)rightMin=Math.min(rightMin,values[j]);
     if(!Number.isFinite(leftMin)||!Number.isFinite(rightMin))continue;
-    const prominence=Math.min(values[i]-leftMin,values[i]-rightMin);if(prominence<minProminence)continue;
-    const candidate={bottomTime:t,confidence:valid[i].confidence,prominence},previous=candidates[candidates.length-1];
-    if(previous&&t-previous.bottomTime<minCycleGap){if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;continue;}
+    const prominence=Math.min(values[i]-leftMin,values[i]-rightMin);
+    if(prominence<minProminence)continue;
+    const candidate={bottomTime:t,confidence:valid[i].confidence,prominence};
+    const previous=candidates[candidates.length-1];
+    if(previous&&t-previous.bottomTime<minCycleGap){
+      if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
+      continue;
+    }
     candidates.push(candidate);
   }
   const clean=candidates.map(({bottomTime,confidence})=>({bottomTime,confidence}));
-  return clean.length?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions were identified from the selected lifter's smoothed hip movement. Verify each timestamp against the video."}:{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles with sufficient movement before and after the bottom position were found. Check framing, tracking and clip boundaries."};
+  return clean.length
+    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions were identified from the selected lifter's smoothed hip movement. Verify each timestamp against the video; fast or shallow repetitions may be missed."}
+    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles with sufficient movement before and after the bottom position were found. Check framing, tracking and clip boundaries."};
 }
