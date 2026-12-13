@@ -111,6 +111,7 @@ ${JSON.stringify(evidence)}`;
       const end = raw.lastIndexOf("}");
       if (start < 0 || end <= start) throw new Error("Model did not return JSON.");
       const parsed = JSON.parse(raw.slice(start, end + 1));
+      const allowedRepNumbers = new Set(repetitions.map(item => item.rep).filter(Number.isInteger));
       const output = {
         headline: cleanText(parsed.headline, 100) || "Your movement review",
         summary: cleanText(parsed.summary, 500),
@@ -120,7 +121,7 @@ ${JSON.stringify(evidence)}`;
         perRepFeedback: Array.isArray(parsed.perRepFeedback) ? parsed.perRepFeedback.slice(0, 20).map(item => ({
           rep: Number.isInteger(item?.rep) ? item.rep : null,
           note: cleanText(item?.note, 220)
-        })).filter(item => item.rep !== null && item.note) : []
+        })).filter(item => item.rep !== null && allowedRepNumbers.has(item.rep) && item.note) : []
       };
       if (!output.summary || !output.limitations || !output.headline || !Array.isArray(output.observed) || !Array.isArray(output.focus)) throw new Error("Incomplete explanation.");
       return json({ feedback: output, model: MODEL });
