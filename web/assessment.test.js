@@ -23,3 +23,11 @@ test("accepts a cycle only when knee angle flexes sufficiently",()=>{
   const result=validateSquatPattern(rows,{reps:[{rep:1,startTime:.8,bottomTime:1.2,endTime:2}]});
   assert.equal(result.supported,true);
 });
+
+test("handles a detected movement cycle when no valid knee-angle samples exist in its window",()=>{
+  const rows=Array.from({length:30},(_,i)=>({valid:true,time:i/10,kneeAngle:null}));
+  const result=validateSquatPattern(rows,{reps:[{rep:1,startTime:1,bottomTime:1.2,endTime:2}]});
+  assert.equal(result.supported,false);
+  assert.equal(result.reps.length,0);
+  assert.equal(result.acceptedCount,0);
+});
