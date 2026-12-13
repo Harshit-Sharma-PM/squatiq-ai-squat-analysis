@@ -20,7 +20,7 @@ The app loads MediaPipe Tasks Vision and the pose landmark model from public CDN
 
 ## Current prototype scope and caveats
 
-- One-person pose detection using the MediaPipe Lite pose model (the app cannot guarantee identity in a crowded scene; record one lifter only).
+- Multi-person screening requests up to five pose detections per sampled frame. If more than one person is detected in any sampled frame, analysis stops with a clear message instead of silently assigning measurements to a potentially incorrect person. This is a fail-safe, not identity tracking or manual target selection; the current beta therefore requires a tightly cropped clip with only the target lifter visible.
 - Six pose samples per second, downscaled to a maximum 640-pixel long edge; clips are limited to 45 seconds in this beta.
 - Per-frame shoulder/hip/knee/ankle visibility gating before a knee-angle estimate or movement sample is accepted.
 - Candidate repetition detection using smoothed local hip-lowering peaks, with minimum movement prominence and spacing checks. Candidate counts and timestamps still require visual confirmation; the detector is not validated across varied lifters, camera positions or squat tempos.
@@ -30,7 +30,7 @@ The app loads MediaPipe Tasks Vision and the pose landmark model from public CDN
 - Bar path is deliberately marked cannot assess until the barbell and midfoot are independently tracked.
 - No AI-generated coaching verdicts and no LLM integration.
 
-The 2D angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation, crowded backgrounds and landmark error affect it. The model's single-person output may lock onto the wrong visible person/object in difficult scenes; visibility gating reduces but does not eliminate this risk. Rep counting is heuristic and requires visual confirmation. The app does not yet satisfy all assignment requirements: barbell tracking, validated hip-crease/patella depth landmarks, torso-angle reporting, robust person identity tracking and per-repetition reference-standard verdicts remain unfinished. The current repetition detector is an experimental heuristic, not a validated counting model. This is an experimental product prototype, not medical advice, competition judging or a replacement for a qualified coach.
+The 2D angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation, crowded backgrounds and landmark error affect it. The pose model can still miss the intended lifter or return only a background person in difficult/occluded scenes. The multi-person guard cannot prove identity when only one person is detected; inspect the skeleton overlay carefully and use a crop that excludes other people. Rep counting is heuristic and requires visual confirmation. The app does not yet satisfy all assignment requirements: barbell tracking, validated hip-crease/patella depth landmarks, torso-angle reporting, robust person identity tracking and per-repetition reference-standard verdicts remain unfinished. The current repetition detector is an experimental heuristic, not a validated counting model. This is an experimental product prototype, not medical advice, competition judging or a replacement for a qualified coach.
 
 ## Privacy
 
