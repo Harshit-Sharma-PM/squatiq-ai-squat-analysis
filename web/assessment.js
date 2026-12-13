@@ -25,24 +25,18 @@ export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
 
-/*
- * Conservative squat-cycle detector.
- * A candidate bottom must be a prominent local maximum in the normalized
- * shoulder-to-ankle hip trajectory, with a meaningful lower-hip (standing)
- * position on BOTH sides. The signal is smoothed over five samples to reduce
- * single-frame landmark jitter. Boundary fragments are deliberately excluded:
- * a clip beginning/ending mid-rep cannot prove a complete cycle.
- *
- * This returns candidate evidence, not ground-truth repetitions. If movement
- * is ambiguous, under-counting / inconclusive is preferred to extra reps.
- */
+/* Conservative cycle detector: require a prominent bottom with meaningful
+ * standing-position evidence on both sides. A three-sample moving average
+ * suppresses isolated landmark jitter while retaining faster repetitions.
+ * Clip-boundary fragments are excluded. Results are candidate evidence only;
+ * ambiguous movement is not promoted into an extra repetition. */
 export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
   if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
   const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip);
   const range=Math.max(...raw)-Math.min(...raw);
   if(range<0.06)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
-  const radius=2;
+  const radius=1;
   const values=raw.map((_,i)=>{
     let sum=0,n=0;
     for(let j=Math.max(0,i-radius);j<=Math.min(raw.length-1,i+radius);j++){sum+=raw[j];n++;}
@@ -54,7 +48,7 @@ export function detectRepetitions(rows){
   const edgeGuard=Math.max(0.25,2.5*sampleInterval);
   const window=1.6;
   const candidates=[];
-  for(let i=2;i<values.length-2;i++){
+  for(let i=1;i<values.length-1;i++){
     if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
     const t=times[i];
     if(t-times[0]<edgeGuard||times[times.length-1]-t<edgeGuard)continue;
