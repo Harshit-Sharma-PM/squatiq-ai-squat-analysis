@@ -25,11 +25,11 @@ export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
 
-/* Conservative cycle detector: require a prominent bottom with meaningful
- * standing-position evidence on both sides. A three-sample moving average
- * suppresses isolated landmark jitter while retaining faster repetitions.
- * A boundary-start candidate is allowed only if the clip starts at a clear
- * bottom-like peak followed by a full return toward standing. */
+/* Detect bottom-position episodes rather than counting every local maximum.
+ * A squat bottom often forms a short plateau; strict peak tests can miss it,
+ * while tiny pose jitter can create several adjacent peaks. A relative
+ * threshold creates one contiguous episode per descent/bottom and selects
+ * the strongest sample (midpoint of a tied plateau) as its timestamp. */
 export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
   if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
@@ -38,52 +38,62 @@ export function detectRepetitions(rows){
   const range=Math.max(...raw)-Math.min(...raw);
   if(range<0.06)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
 
-  // Smooth only a little: a wider moving average can flatten fast squat bottoms.
+  // Three-point smoothing damps isolated landmark jitter without flattening
+  // a broad bottom. Keep the original frame timestamp for the selected peak.
   const values=raw.map((_,i)=>{
     let sum=0,n=0;
     for(let j=Math.max(0,i-1);j<=Math.min(raw.length-1,i+1);j++){sum+=raw[j];n++;}
     return sum/n;
   });
-  const minProminence=Math.max(0.035,range*0.10);
-  const minCycleGap=0.70;
+  const baseline=Math.min(...values);
+  const threshold=baseline+Math.max(0.035,range*0.34);
   const sampleInterval=average(times.slice(1).map((t,i)=>t-times[i]));
-  const edgeGuard=Math.max(0.20,2*sampleInterval);
-  // A complete rep may take longer than 1.6 s. Scale the search horizon
-  // with clip length, capped to avoid using a distant unrelated posture.
-  const window=Math.min(3.2,Math.max(2.0,duration*0.46));
+  const minEpisodeDuration=Math.max(0.12,1.5*sampleInterval);
+  const minCycleGap=Math.max(0.70,3*sampleInterval);
   const candidates=[];
+  let i=0;
+  while(i<values.length){
+    if(values[i]<threshold){i++;continue;}
+    const start=i;
+    while(i+1<values.length&&values[i+1]>=threshold)i++;
+    const end=i;
+    const episodeDuration=times[end]-times[start];
+    if(episodeDuration>=minEpisodeDuration){
+      const peakValue=Math.max(...values.slice(start,end+1));
+      const peakIndices=[];
+      for(let j=start;j<=end;j++)if(values[j]>=peakValue-0.002)peakIndices.push(j);
+      const peakIndex=peakIndices[Math.floor((peakIndices.length-1)/2)];
+      const leftFloor=Math.min(baseline,...values.slice(Math.max(0,start- Math.ceil(1.0/Math.max(sampleInterval,.01)),0),start));
+      const rightEnd=Math.min(values.length,end+Math.ceil(1.0/Math.max(sampleInterval,.01))+1);
+      const rightFloor=Math.min(...values.slice(end+1,rightEnd));
+      const prominence=Math.min(peakValue-leftFloor,peakValue-(Number.isFinite(rightFloor)?rightFloor:baseline));
+      if(prominence>=Math.max(0.035,range*0.10)){
+        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence};
+        const previous=candidates[candidates.length-1];
+        if(previous&&candidate.bottomTime-previous.bottomTime<minCycleGap){
+          if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
+        }else candidates.push(candidate);
+      }
+    }
+    i++;
+  }
 
-  // Boundary-start candidate: accept only when the clip opens at a clear
-  // bottom-like peak and shows a meaningful return toward standing.
-  if(values[0]>=values[1]){
-    let rightMin=Infinity;
-    for(let j=1;j<values.length&&times[j]-times[0]<=window;j++)rightMin=Math.min(rightMin,values[j]);
-    if(Number.isFinite(rightMin)&&values[0]-rightMin>=minProminence){
-      candidates.push({bottomTime:times[0],confidence:valid[0].confidence,prominence:values[0]-rightMin,boundary:true});
+  // A clip may begin while already at the bottom. Retain this only when the
+  // first active episode starts at the boundary and visibly returns toward
+  // the standing baseline; otherwise the edge is not a complete cycle.
+  if(values[0]>=threshold&&candidates.length===0){
+    const firstEnd=values.findIndex((v,index)=>index>0&&v<threshold);
+    if(firstEnd>0&&times[firstEnd]-times[0]<=Math.min(3.2,Math.max(2,duration*.46))){
+      const peakValue=Math.max(...values.slice(0,firstEnd));
+      if(peakValue-values[firstEnd]>=Math.max(0.035,range*.10)){
+        const peakIndex=values.slice(0,firstEnd).indexOf(peakValue);
+        candidates.push({bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,boundaryStart:true});
+      }
     }
   }
 
-  for(let i=1;i<values.length-1;i++){
-    if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
-    const t=times[i];
-    if(t-times[0]<edgeGuard||times[times.length-1]-t<edgeGuard)continue;
-    let leftMin=Infinity,rightMin=Infinity;
-    for(let j=i-1;j>=0&&t-times[j]<=window;j--)leftMin=Math.min(leftMin,values[j]);
-    for(let j=i+1;j<values.length&&times[j]-t<=window;j++)rightMin=Math.min(rightMin,values[j]);
-    if(!Number.isFinite(leftMin)||!Number.isFinite(rightMin))continue;
-    const prominence=Math.min(values[i]-leftMin,values[i]-rightMin);
-    if(prominence<minProminence)continue;
-    const candidate={bottomTime:t,confidence:valid[i].confidence,prominence};
-    const previous=candidates[candidates.length-1];
-    if(previous&&t-previous.bottomTime<minCycleGap){
-      if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
-      continue;
-    }
-    candidates.push(candidate);
-  }
-
-  const clean=candidates.map(({bottomTime,confidence,boundary})=>({bottomTime,confidence,...(boundary?{boundaryStart:true}:{})}));
+  const clean=candidates.map(({bottomTime,confidence,boundaryStart})=>({bottomTime,confidence,...(boundaryStart?{boundaryStart:true}:{})}));
   return clean.length
-    ?{count:clean.length,candidates:clean,status:"candidate",reason:clean.length+" candidate bottom position(s) detected using smoothed hip movement. These are not confirmed repetitions; review each timestamp against the video. Fast, shallow or partially clipped repetitions may still be missed."}
-    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles passed the movement and tracking-noise checks. Review the clip boundaries and framing; the app will not count an ambiguous hip-motion fluctuation as a repetition."};
+    ?{count:clean.length,candidates:clean,status:"candidate",reason:clean.length+" candidate bottom-position episode(s) detected using smoothed hip movement. These are candidates, not confirmed repetitions; review each timestamp against the video. Fast, shallow, clipped or poorly tracked repetitions may be missed."}
+    :{count:0,candidates:[],status:"inconclusive",reason:"No bottom-position episode passed the movement and tracking-noise checks. Review the clip boundaries and framing; ambiguous hip-motion fluctuations are not counted."};
 }
