@@ -62,11 +62,10 @@ function drawCandidates(poses){
   const sig=personSignature(landmarks);if(sig){ctx.font="bold "+Math.max(18,w/28)+"px sans-serif";ctx.fillText(String(i+1),sig.x*w,sig.y*h);}
  });
 }
-function choosePerson(poses){
- if(poses.length===1)return 0;
+function choosePerson(poses,title="More than one person detected",help="The pose model detects bodies, not who is holding the barbell. Select the lifter shown in the video."){
  drawCandidates(poses);
  const picker=$("personPicker");picker.hidden=false;
- picker.innerHTML='<div class="picker-title">Multiple people detected. Select the person performing the squat:</div><div class="picker-options">'+poses.map((_,i)=>'<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+'</button>').join("")+'</div><p class="picker-help">Choose the lifter, not a spotter. SquatIQ will stop if it cannot reliably follow this person.</p>';
+ picker.innerHTML='<div class="picker-title">'+title+'</div><div class="picker-options">'+poses.map((_,i)=>'<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+'</button>').join("")+'</div><p class="picker-help">'+help+'</p>';
  return new Promise(resolve=>{
   picker.querySelectorAll("[data-person]").forEach(btn=>btn.addEventListener("click",()=>{picker.hidden=true;resolve(Number(btn.dataset.person));},{once:true}));
  });
@@ -133,7 +132,7 @@ async function analyze(){
   const fps=6,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));ac.width=Math.round(video.videoWidth*scale);ac.height=Math.round(video.videoHeight*scale);
   if(!ac.width||!ac.height)throw new Error("Video dimensions are unavailable.");
-  let frame=0,lastTimestamp=0,identity=null,targetIndex=null;
+  let frame=0,lastTimestamp=0,identity=null,targetIndex=null,missedFrames=0;
   for(let t=0;t<duration;t+=step){
    if(Math.abs(video.currentTime-t)>.02)await timeout(new Promise((res,rej)=>{const done=()=>res();video.addEventListener("seeked",done,{once:true});video.currentTime=t;}),10000,"Video seek");
    ax.drawImage(video,0,0,ac.width,ac.height);
@@ -146,10 +145,23 @@ async function analyze(){
     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks. Choose a clearer frame.");
    }else if(poses.length){
     const match=matchPerson(poses,identity);
-    if(!match)throw new Error("Target-person tracking became ambiguous or was lost at "+clock(t)+". Analysis stopped to avoid mixing another person's movement. Use a clearer clip or crop.");
-    targetIndex=match.index;identity=match.signature;
+    if(!match){
+     status("Target identity needs confirmation at "+clock(t)+". Pausing so another person's movement is not mixed into this analysis.");
+     video.currentTime=t;
+     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"Tracking confidence dropped. The app will not guess. Select the same squat performer to resume; if the correct person is not visible, cancel by refreshing the page.");
+     identity=personSignature(poses[targetIndex]);
+     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks to resume tracking.");
+    }else{
+     targetIndex=match.index;identity=match.signature;
+    }
+    missedFrames=0;
    }else{
-    throw new Error("No person was detected at "+clock(t)+". Analysis stopped because target identity could not be maintained.");
+    missedFrames++;
+    if(missedFrames>3)throw new Error("The lifter was not detected for more than 3 consecutive samples near "+clock(t)+". Analysis stopped rather than inventing movement. Try a clearer crop or camera angle.");
+    frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
+    status("Lifter temporarily not visible at "+clock(t)+" · skipping sample "+missedFrames+"/3…");
+    await new Promise(r=>setTimeout(r,0));
+    continue;
    }
    if(poses[targetIndex])rows.push(frameRow(poses[targetIndex],t));
    frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
