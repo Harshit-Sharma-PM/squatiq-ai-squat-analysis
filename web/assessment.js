@@ -34,24 +34,28 @@ export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
   if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
   const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip);
+  const duration=times[times.length-1]-times[0];
   const range=Math.max(...raw)-Math.min(...raw);
   if(range<0.06)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
-  const radius=1;
+
+  // Smooth only a little: a wider moving average can flatten fast squat bottoms.
   const values=raw.map((_,i)=>{
     let sum=0,n=0;
-    for(let j=Math.max(0,i-radius);j<=Math.min(raw.length-1,i+radius);j++){sum+=raw[j];n++;}
+    for(let j=Math.max(0,i-1);j<=Math.min(raw.length-1,i+1);j++){sum+=raw[j];n++;}
     return sum/n;
   });
-  const minProminence=Math.max(0.045,range*0.12);
-  const minCycleGap=0.75;
+  const minProminence=Math.max(0.035,range*0.10);
+  const minCycleGap=0.70;
   const sampleInterval=average(times.slice(1).map((t,i)=>t-times[i]));
-  const edgeGuard=Math.max(0.25,2.5*sampleInterval);
-  const window=1.6;
+  const edgeGuard=Math.max(0.20,2*sampleInterval);
+  // A complete rep may take longer than 1.6 s. Scale the search horizon
+  // with clip length, capped to avoid using a distant unrelated posture.
+  const window=Math.min(3.2,Math.max(2.0,duration*0.46));
   const candidates=[];
 
-  // Preserve a boundary-start bottom only when a clear descent-to-standing
-  // transition is visible after the first frame; otherwise ignore fragments.
-  if(values[0]>values[1]){
+  // Boundary-start candidate: accept only when the clip opens at a clear
+  // bottom-like peak and shows a meaningful return toward standing.
+  if(values[0]>=values[1]){
     let rightMin=Infinity;
     for(let j=1;j<values.length&&times[j]-times[0]<=window;j++)rightMin=Math.min(rightMin,values[j]);
     if(Number.isFinite(rightMin)&&values[0]-rightMin>=minProminence){
@@ -77,8 +81,9 @@ export function detectRepetitions(rows){
     }
     candidates.push(candidate);
   }
+
   const clean=candidates.map(({bottomTime,confidence,boundary})=>({bottomTime,confidence,...(boundary?{boundaryStart:true}:{})}));
   return clean.length
-    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions passed conservative smoothing, prominence and movement-return checks. These remain unconfirmed candidates: review each timestamp against the video. Ambiguous or shallow repetitions may be omitted rather than counted from tracking noise."}
-    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles passed the conservative movement and tracking-noise checks. Review the clip boundaries and framing; the app will not count an ambiguous hip-motion fluctuation as a repetition."};
+    ?{count:clean.length,candidates:clean,status:"candidate",reason:clean.length+" candidate bottom position(s) detected using smoothed hip movement. These are not confirmed repetitions; review each timestamp against the video. Fast, shallow or partially clipped repetitions may still be missed."}
+    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles passed the movement and tracking-noise checks. Review the clip boundaries and framing; the app will not count an ambiguous hip-motion fluctuation as a repetition."};
 }
