@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectRepetitions } from "./assessment.js";
+import { detectRepetitions, selectSide } from "./assessment.js";
 
 function makeRows(centres, amplitudes, duration=14, fps=6){
   const rows=[];
@@ -30,4 +30,16 @@ test("does not invent reps from a stationary clip",()=>{
 test("returns inconclusive when pose samples are insufficient",()=>{
   const rows=makeRows([1.5],[.4]).slice(0,5);
   assert.equal(detectRepetitions(rows).status,"inconclusive");
+});
+
+test("rep detector handles longer pauses and varied squat tempos",()=>{
+  const rows=makeRows([1.7,5.4,8.0,11.3],[.38,.34,.40,.36],14,10);
+  assert.equal(detectRepetitions(rows).count,4);
+});
+
+test("selected body side can be held constant across frames",()=>{
+  const landmarks=Array.from({length:33},()=>({x:.5,y:.5,visibility:.2}));
+  [11,23,25,27].forEach(i=>landmarks[i].visibility=.95);
+  [12,24,26,28].forEach(i=>landmarks[i].visibility=.70);
+  assert.equal(selectSide(landmarks,"right").side,"right");
 });
