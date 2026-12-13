@@ -1,0 +1,24 @@
+{
+  "id":"low_bar_squat_assessment",
+  "version":"1.1.0",
+  "source":"User-supplied assignment reference, reference pages 1–35 (combined PDF pages 4–38)",
+  "outcomes":["meets_standard","does_not_meet_standard","cannot_assess"],
+  "global_rules":[
+    "Never infer a missing landmark, measurement, or verdict.",
+    "Use cannot_assess whenever the required reference landmark is not directly observable or tracking is unreliable.",
+    "Do not present image-space estimates as calibrated biomechanical measurements.",
+    "Do not grade stance width, toe angle, exact bar placement, grip width, or frontal-plane knee tracking from a single side view.",
+    "A model hip joint centre is not the reference's hip-crease apex; a model knee centre is not the top of the patella."
+  ],
+  "criteria":[
+    {"id":"SQ001","name":"Squat depth","source_pages":[2,16,36,38],"assessability":"cannot_assess_with_current_pose_landmarks","reference":"The hip joint, identified by the apex in the crease of the shorts, must drop below the plane formed by the top of the patella.","reason":"Current pose landmarks estimate joint centres, not the two anatomical reference points. Never substitute hip-centre versus knee-centre ordering."},
+    {"id":"SQ002","name":"Torso inclination","source_pages":[8,11,14,24,35,38],"assessability":"side_view_informational_only","rule":"A torso angle may be reported as a 2D estimate only when shoulder and hip landmarks are visible. No pass/fail threshold is supplied by the reference."},
+    {"id":"SQ003","name":"Bar path relative to midfoot","source_pages":[9,12,14,35],"assessability":"cannot_assess_until_bar_and_foot_are_tracked","rule":"The reference describes the bar directly over the middle of the foot. Do not infer this without visible bar and foot reference points."},
+    {"id":"SQ004","name":"Hip drive","source_pages":[1,21,22,35,38],"assessability":"side_view_proxy_only","rule":"Describe observed hip, shoulder and bar trajectories. Do not infer muscle activation or issue a technique verdict from trajectory alone."},
+    {"id":"SQ005","name":"Knee tracking","source_pages":[19,20,22,24,35,38],"assessability":"cannot_assess_from_standard_side_view","rule":"Outward/frontal-plane tracking cannot reliably be graded from a single side view."},
+    {"id":"SQ006","name":"Stance width","source_pages":[18,22,35,38],"assessability":"cannot_assess_from_side_view","rule":"Requires a front-facing view."},
+    {"id":"SQ007","name":"Toe angle","source_pages":[18,22,35,38],"assessability":"cannot_assess_from_side_view","rule":"Requires a front or top view."},
+    {"id":"SQ008","name":"Eye gaze","source_pages":[22,25,26,27,29],"assessability":"cannot_assess_from_standard_side_view","rule":"Do not infer an exact gaze target from head pose."},
+    {"id":"SQ009","name":"Low-bar placement and upper-body setup","source_pages":[15,16,29,30,31,32,33,34],"assessability":"cannot_assess_from_standard_full_body_side_view","rule":"Exact placement, grip and wrist alignment need a suitable close-up/oblique view."}
+  ]
+}
