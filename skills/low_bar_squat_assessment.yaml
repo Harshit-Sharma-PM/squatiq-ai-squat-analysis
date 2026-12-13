@@ -16,10 +16,10 @@ criteria:
     name: Squat depth
     description: Hip joint descends below the level of the top of the patella.
     source_pages: [2, 16, 36, 38]
-    assessability: side_view
-    evidence: [hip, knee]
-    rule: At the lowest valid frame, hip landmark y is lower on the image than knee landmark y, subject to visibility and camera assumptions.
-    threshold_type: relative_landmark_order
+    assessability: cannot_assess_with_current_pose_landmarks
+    evidence: [hip_crease_apex, top_of_patella]
+    rule: The reference requires the hip joint, identified by the apex in the crease of the shorts, to drop below the plane formed by the top of the patella. MediaPipe hip and knee joint-centre landmarks are not these anatomical reference points; do not substitute their image-space ordering. Return cannot_assess until the required reference landmarks can be identified and validated.
+    threshold_type: anatomical_reference_landmarks_required
   - id: SQ002
     name: Torso inclination
     description: Assess torso inclination in the context of low-bar squat mechanics; the reference describes a forward-inclined torso and warns against an overly vertical or excessively horizontal back angle.
