@@ -35,53 +35,51 @@ export function classifyBarPath(){
  */
 export function detectRepetitions(rows) {
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)&&Number.isFinite(r.time)).sort((a,b)=>a.time-b.time);
-  if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
+  if(valid.length<12)return {count:0,reps:[],status:"inconclusive",reason:"Not enough reliable pose samples to count repetitions. Try a clearer, fixed side-view recording."};
   const raw=valid.map(r=>r.relativeHip);
-  const range=Math.max(...raw)-Math.min(...raw);
-  if(range<0.025)return {count:0,candidates:[],status:"inconclusive",reason:"Hip-motion signal was too small or unstable to distinguish squat cycles."};
+  const sorted=[...raw].sort((a,b)=>a-b);
+  const low=sorted[Math.floor((sorted.length-1)*.10)];
+  const high=sorted[Math.floor((sorted.length-1)*.90)];
+  const range=high-low;
+  if(range<.035)return {count:0,reps:[],status:"inconclusive",reason:"The hip movement signal is too small or unstable to identify complete repetitions."};
+
+  // Median-like 5-sample moving average suppresses single-frame pose jitter.
   const values=raw.map((_,i)=>{
-    const from=Math.max(0,i-1),to=Math.min(raw.length-1,i+1);
-    let sum=0,n=0;for(let j=from;j<=to;j++){sum+=raw[j];n++;}
-    return sum/n;
+    const from=Math.max(0,i-2),to=Math.min(raw.length-1,i+2);
+    const window=raw.slice(from,to+1).sort((a,b)=>a-b);
+    return window[Math.floor(window.length/2)];
   });
-  const sorted=[...values].sort((a,b)=>a-b);
-  const baseline=sorted[Math.floor((sorted.length-1)*.15)];
-  const depthThreshold=baseline+Math.max(.06,range*.34);
-  const standingThreshold=baseline+Math.max(.035,range*.14);
   const interval=average(valid.slice(1).map((r,i)=>r.time-valid[i].time));
-  const minCycleSeconds=Math.max(.85,interval*8);
-  const candidates=[];
-  let state="waiting_for_standing",startTime=null,bottomTime=null,bottomValue=-Infinity,bottomConfidence=0;
-  let lastCompletion=-Infinity;
+  const topThreshold=low+Math.max(.012,range*.18);
+  const bottomThreshold=low+Math.max(.035,range*.43);
+  const minDuration=Math.max(.65,interval*6);
+  const reps=[];
+  let armed=false,descending=false,startTime=null,bottomTime=null,bottomValue=-Infinity,bottomConfidence=0;
   for(let i=0;i<values.length;i++){
     const value=values[i],row=valid[i];
-    if(state==="waiting_for_standing"){
-      // A clip-start bottom or a sustained low position is deliberately ignored.
-      if(value<=standingThreshold){state="standing";}
+    if(!armed){
+      // A stable high/standing position is required before a repetition can start.
+      if(value<=topThreshold)armed=true;
       continue;
     }
-    if(state==="standing"){
-      if(value>=depthThreshold){
-        state="descending";startTime=row.time;bottomTime=row.time;bottomValue=value;bottomConfidence=row.confidence??0;
+    if(!descending){
+      if(value>=bottomThreshold){
+        descending=true;startTime=row.time;bottomTime=row.time;bottomValue=value;bottomConfidence=row.confidence??0;
       }
       continue;
     }
-    if(state==="descending"){
-      if(value>bottomValue){bottomValue=value;bottomTime=row.time;bottomConfidence=row.confidence??0;}
-      // A small upward fluctuation does not complete the cycle. Only a clear
-      // return to the standing band closes it.
-      if(value<=standingThreshold){
-        const duration=row.time-startTime;
-        const excursion=bottomValue-baseline;
-        if(duration>=minCycleSeconds&&excursion>=Math.max(.06,range*.34)&&bottomTime>lastCompletion){
-          candidates.push({bottomTime,confidence:bottomConfidence,prominence:excursion,boundaryStart:false,startTime,endTime:row.time});
-          lastCompletion=row.time;
-        }
-        state="standing";startTime=null;bottomTime=null;bottomValue=-Infinity;bottomConfidence=0;
+    if(value>bottomValue){bottomValue=value;bottomTime=row.time;bottomConfidence=row.confidence??0;}
+    if(value<=topThreshold){
+      const duration=row.time-startTime;
+      const excursion=bottomValue-low;
+      if(duration>=minDuration&&excursion>=range*.40){
+        reps.push({rep:reps.length+1,startTime,bottomTime,endTime:row.time,confidence:bottomConfidence,prominence:excursion});
       }
+      // Require a fresh standing position before another cycle can be counted.
+      armed=true;descending=false;startTime=null;bottomTime=null;bottomValue=-Infinity;bottomConfidence=0;
     }
   }
-  return candidates.length
-    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" complete squat cycle(s) detected. Each count requires a descent to a meaningful bottom excursion and a return to the standing band. Clip-start bottom positions, pauses and repeated low-position frames are not counted. Review each timestamp against the source video."}
-    :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycle returned to the standing band after a meaningful descent. Clip-start positions and incomplete movements are not counted; review framing, occlusion and the skeleton overlay."};
+  return reps.length
+    ?{count:reps.length,reps,status:"detected",reason:reps.length+" complete repetition(s) detected. Each repetition includes a descent, a bottom position and a return to standing. Review the numbered timestamps against the video."}
+    :{count:0,reps:[],status:"inconclusive",reason:"No complete repetition was detected. A count requires a visible descent, bottom position and return to standing. Check full-body visibility and the pose overlay."};
 }
