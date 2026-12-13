@@ -1,9 +1,14 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "squatiq-ai-squat-analysis",
+  "main": "./worker.js",
   "compatibility_date": "2026-12-12",
   "assets": {
     "directory": "./web",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "ai": {
+    "binding": "AI"
   }
 }
