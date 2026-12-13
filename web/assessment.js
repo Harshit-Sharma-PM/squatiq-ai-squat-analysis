@@ -25,59 +25,52 @@ export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
 
-/* Candidate-bottom detector. Clip-edge movements are rejected unless both an
- * approach and a return toward standing are visible. Counts remain candidates,
- * not confirmed repetitions. */
+/* Detect candidate squat-bottom positions from the smoothed hip-height signal.
+ * Local peaks are accepted only when there is a visible trough on both sides.
+ * A clip-edge movement without an approach or return is rejected. */
 export function detectRepetitions(rows) {
-  const valid = rows.filter(r => r.valid && Number.isFinite(r.relativeHip) && Number.isFinite(r.time)).sort((a,b) => a.time-b.time);
-  if (valid.length < 12) return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify candidate squat-bottom positions."};
-  const times = valid.map(r=>r.time), raw = valid.map(r=>r.relativeHip);
-  const range = Math.max(...raw)-Math.min(...raw);
-  if (range < 0.025) return {count:0,candidates:[],status:"inconclusive",reason:"Hip-motion signal was too small or unstable to distinguish candidate squat-bottom positions."};
-  const values = raw.map((_,i) => {
-    const start=Math.max(0,i-1), end=Math.min(raw.length-1,i+1);
-    let sum=0,n=0; for(let j=start;j<=end;j++){sum+=raw[j];n++;}
+  const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)&&Number.isFinite(r.time)).sort((a,b)=>a.time-b.time);
+  if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify candidate squat-bottom positions."};
+  const times=valid.map(r=>r.time),raw=valid.map(r=>r.relativeHip);
+  const range=Math.max(...raw)-Math.min(...raw);
+  if(range<0.025)return {count:0,candidates:[],status:"inconclusive",reason:"Hip-motion signal was too small or unstable to distinguish candidate squat-bottom positions."};
+  const values=raw.map((_,i)=>{
+    const from=Math.max(0,i-1),to=Math.min(raw.length-1,i+1);
+    let sum=0,n=0;for(let j=from;j<=to;j++){sum+=raw[j];n++;}
     return sum/n;
   });
   const sorted=[...values].sort((a,b)=>a-b);
-  const baseline=sorted[Math.floor((sorted.length-1)*0.12)];
-  const threshold=baseline+Math.max(0.025,range*0.32);
-  const sampleInterval=average(times.slice(1).map((t,i)=>t-times[i]));
-  const minEpisodeDuration=Math.max(0.12,1.5*sampleInterval);
-  const minCycleGap=Math.max(1.35,5*sampleInterval);
-  const returnTolerance=Math.max(0.025,range*0.28);
-  const minProminence=Math.max(0.025,range*0.20);
-  const searchWindow=Math.max(1.2,Math.min(2.5,range>0.2?2.5:1.8));
+  const baseline=sorted[Math.floor((sorted.length-1)*.12)];
+  const threshold=baseline+Math.max(.06,range*.34);
+  const interval=average(times.slice(1).map((t,i)=>t-times[i]));
+  const radius=Math.max(3,Math.ceil(.55/Math.max(interval,.01)));
+  const minProminence=Math.max(.035,range*.10);
   const candidates=[];
-  let i=0;
-  while(i<values.length){
-    if(values[i]<threshold){i++;continue;}
-    const start=i;
-    while(i+1<values.length && values[i+1]>=threshold)i++;
-    const end=i;
-    if(start>0 && end<values.length-1 && times[end]-times[start]>=minEpisodeDuration){
-      let peakIndex=start;
-      for(let j=start+1;j<=end;j++)if(values[j]>values[peakIndex])peakIndex=j;
-      const left=times[start]-searchWindow,right=times[end]+searchWindow;
-      const leftIndices=[],rightIndices=[];
-      for(let j=0;j<start;j++)if(times[j]>=left)leftIndices.push(j);
-      for(let j=end+1;j<values.length;j++)if(times[j]<=right)rightIndices.push(j);
-      if(leftIndices.length && rightIndices.length){
-        const leftFloor=Math.min(...leftIndices.map(j=>values[j]));
-        const rightFloor=Math.min(...rightIndices.map(j=>values[j]));
-        const prominence=Math.min(values[peakIndex]-leftFloor,values[peakIndex]-rightFloor);
-        if(leftFloor<=baseline+returnTolerance && rightFloor<=baseline+returnTolerance && prominence>=minProminence){
-          const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence};
-          const previous=candidates[candidates.length-1];
-          if(previous && candidate.bottomTime-previous.bottomTime<minCycleGap){
-            if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
-          } else candidates.push(candidate);
-        }
+  let i=1;
+  while(i<values.length-1){
+    if(values[i]<threshold||values[i]<values[i-1]||values[i]<=values[i+1]){i++;continue;}
+    const peakStart=i;
+    while(i+1<values.length-1&&Math.abs(values[i+1]-values[peakStart])<.003)i++;
+    const peakEnd=i;
+    const peakIndex=Math.floor((peakStart+peakEnd)/2);
+    const leftStart=Math.max(0,peakIndex-radius),rightEnd=Math.min(values.length-1,peakIndex+radius);
+    const leftValues=values.slice(leftStart,peakIndex),rightValues=values.slice(peakIndex+1,rightEnd+1);
+    if(leftValues.length&&rightValues.length&&times[peakIndex]-times[0]>=.30&&times[times.length-1]-times[peakIndex]>=.30){
+      const leftFloor=Math.min(...leftValues),rightFloor=Math.min(...rightValues);
+      const prominence=Math.min(values[peakIndex]-leftFloor,values[peakIndex]-rightFloor);
+      const hasApproach=leftFloor<=values[peakIndex]-minProminence;
+      const hasReturn=rightFloor<=values[peakIndex]-minProminence;
+      if(hasApproach&&hasReturn&&prominence>=minProminence){
+        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence};
+        const previous=candidates[candidates.length-1];
+        if(previous&&candidate.bottomTime-previous.bottomTime<Math.max(.85,4*interval)){
+          if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
+        }else candidates.push(candidate);
       }
     }
     i++;
   }
   return candidates.length
-    ? {count:candidates.length,candidates,status:"candidate",reason:candidates.length+" candidate bottom-position episode(s) detected with a visible approach and return. These are not confirmed repetitions; review timestamps against the source video."}
-    : {count:0,candidates:[],status:"inconclusive",reason:"No candidate bottom position had a sufficiently clear approach, bottom episode and return toward standing. Review framing, occlusion and the skeleton overlay; do not infer a repetition from an isolated hip-motion peak."};
+    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" candidate bottom-position episode(s) detected from local hip-motion peaks with a visible approach and return. These are not confirmed repetitions; review timestamps against the source video."}
+    :{count:0,candidates:[],status:"inconclusive",reason:"No candidate bottom position had a sufficiently clear approach and return in the sampled signal. Review framing, occlusion and the skeleton overlay; do not infer a repetition from an isolated hip-motion peak."};
 }
