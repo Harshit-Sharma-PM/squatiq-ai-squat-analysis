@@ -143,14 +143,14 @@ function findings(){
  const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid);
  const angles=valid.map(r=>r.kneeAngle).filter(Number.isFinite);
  const avg=average(valid.map(r=>r.confidence));
- $("repCount").innerHTML=rep.count+'<small> candidate cycles</small>'; $("repRing").textContent=rep.count;
+ $("repCount").innerHTML=rep.count+'<small> candidate bottom positions</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
  const criteria=id=>skill?.criteria?.find(x=>x.id===id);
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" retained pose rows passed hip, knee, ankle and shoulder visibility checks. Frames skipped because the lifter could not be matched are excluded from this denominator."],
-  ["Repetition count",rep.status.toUpperCase(),rep.reason],
+  ["Candidate bottom positions",rep.status.toUpperCase(),rep.reason],
   ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
   ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
   ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
@@ -260,14 +260,14 @@ function clearVideo(){
  video.pause();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;video.removeAttribute("src");video.load();input.value="";rows=[];
  $("personPicker").hidden=true;stage.classList.remove("has-video");$("stageHud").hidden=true;$("fileName").textContent="No video selected";
  ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("progressBar").style.width="0%";$("frameClock").textContent="00:00";$("poseStatus").textContent="POSE DETECTION READY";
- $("repCount").innerHTML="—<small> candidate cycles</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
+ $("repCount").innerHTML="—<small> candidate bottom positions</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Choose a video to begin a new analysis.</p></div>';
  analyzeBtn.disabled=true;resetBtn.disabled=true;status("Video removed. Choose another video to start a new analysis.");
 }
 function loadFile(file){
  if(!file)return;if(!file.type.startsWith("video/")){status("Choose an MP4, MOV or WebM video.");return;}
  if(videoUrl)URL.revokeObjectURL(videoUrl);$("personPicker").hidden=true;videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
- $("repCount").innerHTML="—<small> candidate cycles</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
+ $("repCount").innerHTML="—<small> candidate bottom positions</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
