@@ -12,7 +12,7 @@ This static app runs MediaPipe Pose Landmarker in the user's browser. Uploaded v
 6. Set **Build output directory** to `/` (the root of the selected `web` directory).
 7. Deploy.
 
-The app is static; no environment variables, API key, Worker or paid service is required. Cloudflare Pages hosting is subject to Cloudflare's current plan limits.
+The app uses a Cloudflare Worker with static assets and a Workers AI binding. Keep the existing Worker deployment configuration (Wrangler config at the repository root); do not deploy this as a static-only Pages project. No external model API key is required. Workers AI has a daily free allocation, and usage beyond that may require a paid plan. Check current limits before wider use.
 
 ## Runtime dependencies
 
@@ -28,10 +28,10 @@ The app loads MediaPipe Tasks Vision and the pose landmark model from public CDN
 - Runtime assessment skill in `skill.json`, separate from application code, with source-page references and explicit cannot-assess rules.
 - Depth is deliberately marked cannot assess: the reference defines depth using the hip-crease apex and top of the patella, which are not directly identified by the current MediaPipe joint-centre landmarks.
 - Bar path is deliberately marked cannot assess until the barbell and midfoot are independently tracked.
-- No AI-generated coaching verdicts and no LLM integration.
+- An optional Workers AI explanation layer converts deterministic evidence into plain language. It is not allowed to create or alter measurements, rep counts or assessment statuses.
 
 The 2D angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation, crowded backgrounds and landmark error affect it. The pose model can still miss the intended lifter or return only a background person in difficult/occluded scenes. The multi-person guard cannot prove identity when only one person is detected; inspect the skeleton overlay carefully and use a crop that excludes other people. Rep counting is heuristic and requires visual confirmation. The app does not yet satisfy all assignment requirements: barbell tracking, validated hip-crease/patella depth landmarks, torso-angle reporting, robust person identity tracking and per-repetition reference-standard verdicts remain unfinished. The current repetition detector is an experimental heuristic, not a validated counting model. This is an experimental product prototype, not medical advice, competition judging or a replacement for a qualified coach.
 
 ## Privacy
 
-The app does not contain an upload endpoint or analytics SDK. The static app shell and model assets are fetched from hosting/CDN providers; the selected video is read locally by the browser.
+The app does not contain a video upload endpoint or analytics SDK. The static app shell and pose model assets are fetched from hosting/CDN providers; the selected video is read locally by the browser. Only derived measurements and deterministic finding text are sent to the Cloudflare Worker for plain-language explanation. No video frames or raw video are sent to the LLM.
