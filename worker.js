@@ -40,6 +40,16 @@ export default {
       status: cleanText(item?.status, 40),
       evidence: cleanText(item?.evidence, 450)
     })) : [];
+    const repetitions = Array.isArray(body.repetitions) ? body.repetitions.slice(0, 20).map(item => ({
+      rep: Number.isInteger(item?.rep) ? item.rep : null,
+      bottomTime: Number.isFinite(Number(item?.bottomTime)) ? Number(item.bottomTime) : null,
+      kneeAngle: item?.kneeAngle == null ? null : Number(item.kneeAngle),
+      torsoAngle2D: item?.torsoAngle2D == null ? null : Number(item.torsoAngle2D),
+      confidence: Number.isFinite(Number(item?.confidence)) ? Number(item.confidence) : null,
+      depthStatus: cleanText(item?.depthStatus, 30),
+      barPathStatus: cleanText(item?.barPathStatus, 30),
+      torsoStatus: cleanText(item?.torsoStatus, 40)
+    })) : [];
 
     const evidence = {
       candidateRepCount: reps,
@@ -49,7 +59,8 @@ export default {
       averageLandmarkConfidence: Number(confidence.toFixed(3)),
       validFrames,
       totalFrames,
-      findings
+      findings,
+      perRepetitionEvidence: repetitions
     };
 
     const prompt = `You are SquatIQ's plain-language report writer. You are NOT a sports scientist, judge, doctor, or measurement engine.
@@ -63,6 +74,9 @@ NON-NEGOTIABLE RULES:
 - Do not diagnose pain, injury, muscle activation, or medical conditions.
 - If evidence is limited or tracking is incomplete, say so plainly.
 - Do not give technical corrections for criteria that were not assessed.
+- Explain each repetition separately when perRepetitionEvidence is supplied. Preserve candidate wording and timestamps exactly; do not merge or invent repetitions.
+- Mention that torso inclination is an image-space estimate only, not a document-defined pass/fail standard.
+- When a criterion is cannot assess, explain what specific view or landmark is missing and avoid suggesting a verdict.
 - Use everyday language, short sentences, and a calm encouraging tone.
 - Return ONLY valid JSON with this exact shape:
 {"headline":"short neutral headline","summary":"2-3 plain-language sentences","observed":["up to 2 factual observations"],"focus":["up to 2 cautious next steps grounded in assessed evidence"],"limitations":"one short sentence explaining key uncertainty"}.
@@ -72,7 +86,7 @@ DETERMINISTIC EVIDENCE:
 ${JSON.stringify(evidence)}`;
 
     try {
-      const result = await env.AI.run(MODEL, {
+      const inference = env.AI.run(MODEL, {
         messages: [
           { role: "system", content: "Return only the requested JSON. Never add unsupported coaching claims." },
           { role: "user", content: prompt }
@@ -83,6 +97,10 @@ ${JSON.stringify(evidence)}`;
         chat_template_kwargs: { enable_thinking: false },
         response_format: { type: "json_object" }
       });
+      const result = await Promise.race([
+        inference,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("AI inference timed out after 25 seconds.")), 25000))
+      ]);
       const raw = typeof result === "string" ? result :
         typeof result?.response === "string" ? result.response :
         typeof result?.generated_text === "string" ? result.generated_text :
