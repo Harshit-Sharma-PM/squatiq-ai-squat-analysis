@@ -32,7 +32,7 @@
             <div class="empty-state" id="emptyState">
               <div class="upload-icon">↑</div>
               <h3>Drop your squat video here</h3>
-              <p>MP4, MOV or WebM · Up to 45 seconds · Only target lifter in frame, full body visible, fixed side view</p>
+              <p>MP4, MOV or WebM · Up to 45 seconds · Multiple people supported with manual lifter selection; full body visible, fixed side view</p>
               <label class="upload-button" for="videoInput">Choose video</label>
               <input class="file-input" id="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm,video/*" />
             </div>
@@ -40,6 +40,7 @@
             <canvas id="overlay"></canvas>
             <div class="stage-hud" id="stageHud" hidden><span id="poseStatus">POSE DETECTION READY</span><span id="frameClock">00:00</span></div>
           </div>
+          <div id="personPicker" class="person-picker" hidden></div>
           <div class="video-controls">
             <div class="file-info"><span class="file-dot"></span><span id="fileName">No video selected</span></div>
             <div class="actions"><button class="button secondary" id="resetBtn" disabled>Remove video</button><button class="button primary" id="analyzeBtn" disabled>Analyze movement <span>↗</span></button></div>
