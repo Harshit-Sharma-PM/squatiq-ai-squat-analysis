@@ -96,9 +96,20 @@ async function analyze(){
  }catch(e){console.error(e);status("Analysis could not finish: "+e.message);}
  finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
 }
+function clearVideo(){
+ if(busy)return;
+ video.pause();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null;video.removeAttribute("src");video.load();input.value="";rows=[];
+ stage.classList.remove("has-video");$("stageHud").hidden=true;$("fileName").textContent="No video selected";
+ ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("progressBar").style.width="0%";$("frameClock").textContent="00:00";$("poseStatus").textContent="POSE DETECTION READY";
+ $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";
+ $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Choose a video to begin a new analysis.</p></div>';
+ analyzeBtn.disabled=true;resetBtn.disabled=true;status("Video removed. Choose another video to start a new analysis.");
+}
 function loadFile(file){
  if(!file)return;if(!file.type.startsWith("video/")){status("Choose an MP4, MOV or WebM video.");return;}
- if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();
+ if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
+ $("repCount").innerHTML="—<small> reps</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
+ $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
  status("Video selected. Up to 45 seconds; full body and one lifter visible; fixed side view recommended. Video stays in this browser.");
@@ -110,6 +121,6 @@ stage.addEventListener("drop",e=>loadFile(e.dataTransfer?.files?.[0]));
 analyzeBtn.addEventListener("click",analyze);
 video.addEventListener("timeupdate",drawAtCurrentTime);video.addEventListener("seeked",drawAtCurrentTime);
 window.addEventListener("resize",drawAtCurrentTime);
-resetBtn.addEventListener("click",()=>{video.pause();video.currentTime=0;rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);$("progressTrack").hidden=true;$("poseStatus").textContent="POSE DETECTION READY";$("frameClock").textContent="00:00";$("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Analysis reset. Run it again when ready.</p></div>';status("Analysis reset.");});
+resetBtn.addEventListener("click",clearVideo);
 window.addEventListener("beforeunload",()=>{if(videoUrl)URL.revokeObjectURL(videoUrl);});
 skillReady.catch(e=>{console.warn("Assessment skill could not load",e);status("Assessment skill could not load. Reload before analysing.");});
