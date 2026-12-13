@@ -256,7 +256,7 @@ async function analyze(){
   }
   $("personPicker").hidden=true;
   findings();video.currentTime=0;drawAtCurrentTime();
-  status(rep.status==="unsupported"?"Analysis complete, but this clip was not classified as a squat. Try a clear side-view squat recording.":"Analysis complete. Review detected cycle timestamps against your video. No reference-based pass/fail verdict is issued where required landmarks are unavailable.");
+  status("Analysis complete. Review the detected movement cycles against your video. No reference-based pass/fail verdict is issued where required landmarks are unavailable.");
  }catch(e){console.error(e);status("Analysis could not finish: "+e.message);}
  finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
 }
