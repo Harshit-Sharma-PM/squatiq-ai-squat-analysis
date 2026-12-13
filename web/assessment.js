@@ -26,24 +26,27 @@ export function classifyBarPath(){
   return {status:"cannot_assess",reason:"The current browser prototype does not reliably detect the barbell and midfoot reference points."};
 }
 export function detectRepetitions(rows){
-  // Conservative candidate detector: requires a valid, continuous descent,
-  // bottom-region observation and ascent. It deliberately avoids claiming a rep
-  // from a single extreme frame or from low-confidence landmarks.
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip));
-  if(valid.length<8)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to confirm a complete movement cycle."};
-  const values=valid.map(r=>r.relativeHip);
-  const low=Math.min(...values), high=Math.max(...values);
-  if(high-low<0.16)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to establish a complete squat cycle."};
-  let state="top", bottom=null, candidates=[];
-  for(let i=1;i<valid.length;i++){
-    const r=valid[i], prev=valid[i-1];
-    if(r.time-prev.time>0.85){state="top";bottom=null;continue;}
-    if(state==="top" && r.relativeHip>low+0.58*(high-low))state="descending";
-    else if(state==="descending" && r.relativeHip>=low+0.78*(high-low)){state="bottom";bottom=r;}
-    else if(state==="bottom" && r.relativeHip<low+0.48*(high-low)){
-      candidates.push({bottomTime:bottom.time,confidence:Math.min(bottom.confidence,r.confidence)});
-      state="top";bottom=null;
+  if(valid.length<8)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify repeated movement cycles."};
+  const times=valid.map(r=>r.time), raw=valid.map(r=>r.relativeHip);
+  const range=Math.max(...raw)-Math.min(...raw);
+  if(range<0.10)return {count:0,candidates:[],status:"inconclusive",reason:"Hip movement range was too small to distinguish squat repetitions."};
+  const values=raw.map((v,i)=>(raw[Math.max(0,i-1)]+2*v+raw[Math.min(raw.length-1,i+1)])/4);
+  const minProminence=Math.max(0.065,range*0.16), candidates=[];
+  for(let i=1;i<values.length-1;i++){
+    if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
+    const t=times[i];let left=[],right=[];
+    for(let j=i-1;j>=0&&t-times[j]<=1.8;j--)left.push(values[j]);
+    for(let j=i+1;j<values.length&&times[j]-t<=1.8;j++)right.push(values[j]);
+    if(!left.length||!right.length)continue;
+    if(values[i]-Math.min(...left)<minProminence||values[i]-Math.min(...right)<minProminence)continue;
+    if(candidates.length&&t-candidates[candidates.length-1].bottomTime<0.75){
+      if(values[i]>candidates[candidates.length-1].peakValue)candidates.pop();else continue;
     }
+    candidates.push({bottomTime:t,confidence:valid[i].confidence,peakValue:values[i]});
   }
-  return candidates.length?{count:candidates.length,candidates,status:"candidate",reason:"Candidate cycles are based on image-space hip movement and require visual confirmation."}:{count:0,candidates,status:"inconclusive",reason:"No complete down–bottom–up cycle was confidently observed."};
+  const clean=candidates.map(({bottomTime,confidence})=>({bottomTime,confidence}));
+  return clean.length
+    ? {count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions were identified from repeated hip-lowering peaks. Review each timestamp against the video; this is not a validated competition rep count."}
+    : {count:0,candidates:[],status:"inconclusive",reason:"No repeated hip-lowering peaks with sufficient movement before and after the bottom position were found."};
 }
