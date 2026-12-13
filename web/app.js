@@ -51,26 +51,32 @@ function frameRow(landmarks,time){
  return {time,side:picked.side,ids:picked.ids,confidence:picked.confidence,valid:picked.valid,relativeHip,landmarks:landmarks.map(p=>({x:p.x,y:p.y,visibility:p.visibility??0})),kneeAngle:picked.valid?jointAngle(pts[1],pts[2],pts[3]):null};
 }
 function findings(){
- const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid),depth=classifyDepth(),bar=classifyBarPath();
+ const rep=detectRepetitions(rows),valid=rows.filter(r=>r.valid);
  const angles=valid.map(r=>r.kneeAngle).filter(Number.isFinite);
  const avg=average(valid.map(r=>r.confidence));
  $("repCount").innerHTML=rep.count+'<small> candidate reps</small>';$("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
  const items=[
- ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
- ["Repetition count",rep.status.toUpperCase(),rep.reason],
- ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ001")?.reason||depth.reason,"SQ001"],
- ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
- ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is an experimental measurement, not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],\n ["Torso inclination","CANNOT ASSESS","The current prototype does not calculate a validated shoulder-to-hip torso angle.","SQ002"]
+  ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
+  ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
+  ["Repetition count",rep.status.toUpperCase(),rep.reason],
+  ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(x=>x.id==="SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
+  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(x=>x.id==="SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
+  ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
+  ["Torso inclination","CANNOT ASSESS","A validated shoulder-to-hip torso angle is not calculated by this prototype.","SQ002"]
  ];
- ["Torso inclination","CANNOT ASSESS","The current prototype does not calculate a validated shoulder-to-hip torso angle.","SQ002"],\n ...(["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].map(id=>{const x=skill?.criteria?.find(v=>v.id===id);return x?[x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]:null;}).filter(Boolean))\n ];\n if(rep.candidates.length){
-  items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
+ ["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].forEach(id=>{
+  const x=skill?.criteria?.find(v=>v.id===id);
+  if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
+ });
+ if(rep.candidates.length){
+  items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((x,i)=>"Rep "+(i+1)+": "+clock(x.bottomTime)).join(" · ")+" — verify against the video."]);
   rep.candidates.forEach((candidate,i)=>{
    const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
    items.push(["Rep "+(i+1)+" evidence · "+clock(candidate.bottomTime),"CANDIDATE","Candidate bottom frame at "+clock(candidate.bottomTime)+". Knee angle estimate: "+(Number.isFinite(nearest.kneeAngle)?nearest.kneeAngle+"° (2D only)":"unavailable")+". Depth: cannot assess because the hip-crease apex and top of patella are not identified by the pose model.","SQ001"]);
   });
-}
+ }
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
  $("poseStatus").textContent="ANALYSIS COMPLETE";
 }
