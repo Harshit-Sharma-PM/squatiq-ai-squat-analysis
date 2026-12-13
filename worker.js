@@ -52,7 +52,7 @@ export default {
     })) : [];
 
     const evidence = {
-      candidateRepCount: reps,
+      detectedCycleCount: reps,
       repetitionStatus: cleanText(body.repetitionStatus, 40),
       repetitionNote: cleanText(body.repetitionNote, 450),
       minimumKneeAngle2DEstimate: angle,
@@ -68,19 +68,19 @@ Convert only the supplied deterministic assessment evidence into a concise, supp
 
 NON-NEGOTIABLE RULES:
 - Do not calculate, alter, infer, or invent measurements, rep counts, timestamps, verdicts, or criteria.
-- Always call the detected movements "candidate bottom positions" or "candidate cycles". Never call them completed, recorded or confirmed repetitions.
+- Describe the detector output as "detected movement cycles". Do not claim that a cycle is a confirmed repetition; ask the user to review its timestamp against the video.
 - "CANNOT ASSESS" must remain cannot assess. Never turn missing evidence into a positive or negative verdict.
 - A 2D knee angle is an image-space estimate, not a calibrated biomechanical measurement and not a depth verdict.
 - Do not diagnose pain, injury, muscle activation, or medical conditions.
 - If evidence is limited or tracking is incomplete, say so plainly.
 - Do not give technical corrections for criteria that were not assessed.
-- Explain each candidate separately when perRepetitionEvidence is supplied. Use the word "Candidate" rather than "Rep". Preserve timestamps exactly; do not merge or invent candidates.
+- Explain each detected cycle separately when perRepetitionEvidence is supplied. Use everyday wording such as "Rep 1" while making clear that the timestamp needs user review. Preserve timestamps exactly; do not merge or invent cycles.
 - Mention that torso inclination is an image-space estimate only, not a document-defined pass/fail standard.
 - When a criterion is cannot assess, explain what specific view or landmark is missing and avoid suggesting a verdict.
 - Use everyday language, short sentences, and a calm encouraging tone.
 - Return ONLY valid JSON with this exact shape:
 {"headline":"short neutral headline","summary":"2-3 plain-language sentences","observed":["up to 2 factual observations"],"focus":["up to 2 cautious next steps grounded in assessed evidence"],"perRepFeedback":[{"rep":1,"note":"one short explanation tied only to this rep's supplied timestamp and evidence"}],"limitations":"one short sentence explaining key uncertainty"}.
-- perRepFeedback must contain one entry for each supplied perRepetitionEvidence item, use its exact candidate number, and never add or remove a candidate.
+- perRepFeedback must contain one entry for each supplied perRepetitionEvidence item, use its exact cycle number, and never add or remove a candidate.
 - Every statement must be traceable to the evidence below. If there is no safe focus area, return an empty focus array.
 
 DETERMINISTIC EVIDENCE:
