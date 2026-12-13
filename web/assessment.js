@@ -46,7 +46,7 @@ export function detectRepetitions(rows){
     return sum/n;
   });
   const baseline=Math.min(...values);
-  const threshold=baseline+Math.max(0.035,range*0.50);
+  const threshold=baseline+Math.max(0.035,range*0.70);
   const sampleInterval=average(times.slice(1).map((t,i)=>t-times[i]));
   const minEpisodeDuration=Math.max(0.12,1.5*sampleInterval);
   const minCycleGap=Math.max(0.70,3*sampleInterval);
