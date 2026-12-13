@@ -26,9 +26,10 @@ export function classifyBarPath(){
 }
 /*
  * Detect bottom-position candidates from the selected lifter's normalized hip
- * trajectory. A short 3-sample smoother preserves faster reps; adaptive
- * prominence and valley-based cycle separation reduce missed adjacent reps.
- * Output remains candidate evidence, never a confirmed rep count.
+ * trajectory. Includes a boundary bottom only when the clip starts at a clear
+ * local high point followed by a meaningful return toward standing. This
+ * prevents dropping a visible first rep merely because recording began at its
+ * bottom. Candidate counts remain estimates and must be visually confirmed.
  */
 export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
@@ -45,12 +46,23 @@ export function detectRepetitions(rows){
   const minCycleGap=0.48;
   const edgeGuard=Math.max(0.16,2*(times[1]-times[0]));
   const candidates=[];
+  const window=Math.min(2.0,Math.max(1.0,(times[times.length-1]-times[0])*.22));
+
+  // If recording starts at the bottom of a rep, there is no left-hand valley.
+  // Accept that first sample only when it is a clear descending edge peak and
+  // a substantial lower hip position (standing) follows shortly afterwards.
+  if(values[0]>values[1]){
+    let rightMin=Infinity;
+    for(let j=1;j<values.length&&times[j]-times[0]<=window;j++)rightMin=Math.min(rightMin,values[j]);
+    if(Number.isFinite(rightMin)&&values[0]-rightMin>=minProminence){
+      candidates.push({bottomTime:times[0],confidence:valid[0].confidence,prominence:values[0]-rightMin,boundary:true});
+    }
+  }
+
   for(let i=1;i<values.length-1;i++){
     if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
     const t=times[i];
     if(t-times[0]<edgeGuard||times[times.length-1]-t<edgeGuard)continue;
-    // Search for a meaningful return toward standing on both sides of a bottom.
-    const window=Math.min(2.0,Math.max(1.0,(times[times.length-1]-times[0])*.22));
     let leftMin=Infinity,rightMin=Infinity;
     for(let j=i-1;j>=0&&t-times[j]<=window;j--)leftMin=Math.min(leftMin,values[j]);
     for(let j=i+1;j<values.length&&times[j]-t<=window;j++)rightMin=Math.min(rightMin,values[j]);
@@ -65,8 +77,8 @@ export function detectRepetitions(rows){
     }
     candidates.push(candidate);
   }
-  const clean=candidates.map(({bottomTime,confidence})=>({bottomTime,confidence}));
+  const clean=candidates.map(({bottomTime,confidence,boundary})=>({bottomTime,confidence,...(boundary?{boundaryStart:true}:{})}));
   return clean.length
-    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions were identified from the selected lifter's smoothed hip movement. Verify each timestamp against the video; fast or shallow repetitions may be missed."}
+    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions were identified from the selected lifter's smoothed hip movement. A boundary-start candidate is included only when the clip begins at a clear bottom-like peak followed by a return toward standing. Verify every timestamp against the video; fast or shallow repetitions may still be missed."}
     :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles with sufficient movement before and after the bottom position were found. Check framing, tracking and clip boundaries."};
 }
