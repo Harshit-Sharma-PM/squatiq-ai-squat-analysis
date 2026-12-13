@@ -43,7 +43,7 @@ export function detectRepetitions(rows) {
   const baseline=sorted[Math.floor((sorted.length-1)*.12)];
   const threshold=baseline+Math.max(.06,range*.34);
   const interval=average(times.slice(1).map((t,i)=>t-times[i]));
-  const radius=Math.max(3,Math.ceil(.55/Math.max(interval,.01)));
+  const radius=Math.max(4,Math.ceil(1.6/Math.max(interval,.01)));
   const minProminence=Math.max(.035,range*.10);
   const candidates=[];
   let i=1;
@@ -55,13 +55,15 @@ export function detectRepetitions(rows) {
     const peakIndex=Math.floor((peakStart+peakEnd)/2);
     const leftStart=Math.max(0,peakIndex-radius),rightEnd=Math.min(values.length-1,peakIndex+radius);
     const leftValues=values.slice(leftStart,peakIndex),rightValues=values.slice(peakIndex+1,rightEnd+1);
-    if(leftValues.length&&rightValues.length&&times[peakIndex]-times[0]>=.30&&times[times.length-1]-times[peakIndex]>=.30){
-      const leftFloor=Math.min(...leftValues),rightFloor=Math.min(...rightValues);
-      const prominence=Math.min(values[peakIndex]-leftFloor,values[peakIndex]-rightFloor);
-      const hasApproach=leftFloor<=values[peakIndex]-minProminence;
+    const boundaryStart=times[peakIndex]-times[0]<.30;
+    if(rightValues.length&&times[times.length-1]-times[peakIndex]>=.30&&(boundaryStart||leftValues.length)){
+      const leftFloor=leftValues.length?Math.min(...leftValues):values[peakIndex];
+      const rightFloor=Math.min(...rightValues);
+      const prominence=values[peakIndex]-rightFloor;
+      const hasApproach=boundaryStart||leftFloor<=values[peakIndex]-minProminence;
       const hasReturn=rightFloor<=values[peakIndex]-minProminence;
       if(hasApproach&&hasReturn&&prominence>=minProminence){
-        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence};
+        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence,boundaryStart};
         const previous=candidates[candidates.length-1];
         if(previous&&candidate.bottomTime-previous.bottomTime<Math.max(.85,4*interval)){
           if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
@@ -71,6 +73,6 @@ export function detectRepetitions(rows) {
     i++;
   }
   return candidates.length
-    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" candidate bottom-position episode(s) detected from local hip-motion peaks with a visible approach and return. These are not confirmed repetitions; review timestamps against the source video."}
+    ?{count:candidates.length,candidates,status:"candidate",reason:candidates.length+" candidate bottom position(s) detected from local hip-motion peaks. A clip-start position may lack an observed descent; candidates are not confirmed repetitions. Review timestamps against the source video."}
     :{count:0,candidates:[],status:"inconclusive",reason:"No candidate bottom position had a sufficiently clear approach and return in the sampled signal. Review framing, occlusion and the skeleton overlay; do not infer a repetition from an isolated hip-motion peak."};
 }
