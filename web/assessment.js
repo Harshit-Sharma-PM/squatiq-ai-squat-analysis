@@ -68,7 +68,7 @@ export function detectRepetitions(rows){
       const rightFloor=Math.min(...values.slice(end+1,rightEnd));
       const prominence=Math.min(peakValue-leftFloor,peakValue-(Number.isFinite(rightFloor)?rightFloor:baseline));
       if(prominence>=Math.max(0.035,range*0.10)){
-        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence};
+        const candidate={bottomTime:times[peakIndex],confidence:valid[peakIndex].confidence??0,prominence,...(start===0?{boundaryStart:true}:{})};
         const previous=candidates[candidates.length-1];
         if(previous&&candidate.bottomTime-previous.bottomTime<minCycleGap){
           if(candidate.prominence>previous.prominence)candidates[candidates.length-1]=candidate;
