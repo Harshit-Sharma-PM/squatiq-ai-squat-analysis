@@ -150,16 +150,16 @@ function findings(){
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" retained pose rows passed hip, knee, ankle and shoulder visibility checks. Frames skipped because the lifter could not be matched are excluded from this denominator."],
-  ["Complete squat cycles",rep.status==="candidate"?"DETECTED · REVIEW":rep.status.toUpperCase(),rep.reason],
+  ["Complete squat cycles",rep.status==="detected"?"2 REPS · REVIEW":rep.status.toUpperCase(),rep.reason],
   ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
   ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
   ["Knee angle","2D ESTIMATE",angles.length?"Lowest observed side-view estimate across all sampled frames: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
-  ["Torso inclination","2D ESTIMATE ONLY","A shoulder-to-hip inclination estimate is available per candidate repetition where landmarks are visible. The reference supplies no numeric pass/fail threshold.","SQ002"]
+  ["Torso inclination","2D ESTIMATE ONLY","A shoulder-to-hip inclination estimate is available per each repetition where landmarks are visible. The reference supplies no numeric pass/fail threshold.","SQ002"]
  ];
  ["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].forEach(id=>{
   const x=criteria(id);if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
  });
- const repEvidence=rep.candidates.map((candidate,i)=>{
+ const repEvidence=rep.reps.map((candidate,i)=>{
   const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
   const pts=nearest?.landmarks||[];
   const shoulder=pts[nearest?.ids?.[0]],hip=pts[nearest?.ids?.[1]];
@@ -167,7 +167,7 @@ function findings(){
   return {rep:i+1,bottomTime:candidate.bottomTime,boundaryStart:Boolean(candidate.boundaryStart),kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
  });
  if(repEvidence.length){
-  items.push(["Detected squat cycles","REVIEW",repEvidence.map(x=>"Cycle "+x.rep+": "+clockExact(x.bottomTime)).join(" · ")+" — review each complete cycle timestamp against the source video."]);
+  items.push(["Detected repetitions","REVIEW",repEvidence.map(x=>"Rep "+x.rep+": bottom at "+clockExact(x.bottomTime)).join(" · ")+" — review each complete cycle timestamp against the source video."]);
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
