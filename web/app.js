@@ -150,10 +150,10 @@ function findings(){
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" retained pose rows passed hip, knee, ankle and shoulder visibility checks. Frames skipped because the lifter could not be matched are excluded from this denominator."],
-  ["Complete squat cycles",rep.status.toUpperCase(),rep.reason],
+  ["Complete squat cycles",rep.status==="candidate"?"DETECTED · REVIEW":rep.status.toUpperCase(),rep.reason],
   ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
   ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
-  ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
+  ["Knee angle","2D ESTIMATE",angles.length?"Lowest observed side-view estimate across all sampled frames: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
   ["Torso inclination","2D ESTIMATE ONLY","A shoulder-to-hip inclination estimate is available per candidate repetition where landmarks are visible. The reference supplies no numeric pass/fail threshold.","SQ002"]
  ];
  ["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].forEach(id=>{
@@ -251,7 +251,7 @@ async function analyze(){
   }
   $("personPicker").hidden=true;
   findings();video.currentTime=0;drawAtCurrentTime();
-  status("Analysis complete. Review timestamped candidate evidence. No reference-based pass/fail verdict is issued where the required landmarks are unavailable.");
+  status("Analysis complete. Review the detected cycle timestamps against your video. No reference-based pass/fail verdict is issued where required landmarks are unavailable.");
  }catch(e){console.error(e);status("Analysis could not finish: "+e.message);}
  finally{busy=false;analyzeBtn.disabled=false;resetBtn.disabled=false;}
 }
@@ -267,7 +267,7 @@ function clearVideo(){
 function loadFile(file){
  if(!file)return;if(!file.type.startsWith("video/")){status("Choose an MP4, MOV or WebM video.");return;}
  if(videoUrl)URL.revokeObjectURL(videoUrl);$("personPicker").hidden=true;videoUrl=URL.createObjectURL(file);video.src=videoUrl;video.load();rows=[];ctx.clearRect(0,0,canvas.width,canvas.height);
- $("repCount").innerHTML="—<small> candidate bottom positions</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
+ $("repCount").innerHTML="—<small> detected cycles</small>";$("repRing").textContent="0";$("kneeAngle").innerHTML="—<small>°</small>";$("visibility").innerHTML="—<small>%</small>";$("progressTrack").hidden=true;$("progressBar").style.width="0%";
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>New video selected. Analyse it to generate fresh results.</p></div>';
  $("fileName").textContent=file.name;stage.classList.add("has-video");$("stageHud").hidden=false;analyzeBtn.disabled=false;resetBtn.disabled=false;rows=[];
  $("findings").innerHTML='<div class="finding-placeholder"><span>✳</span><p>Ready to analyse. Select “Analyze movement” to begin.</p></div>';
