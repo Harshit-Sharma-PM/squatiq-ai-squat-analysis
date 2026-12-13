@@ -15,3 +15,5 @@ jobs:
       - run: npm test
       - run: node --check web/app.js
       - run: node --check web/assessment.js
+      - run: node --check web/llm-feedback.js
+      - run: node --check worker.js
