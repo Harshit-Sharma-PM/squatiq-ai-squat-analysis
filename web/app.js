@@ -22,7 +22,7 @@ async function loadModel(){
  const bytes=new Uint8Array(await response.arrayBuffer());
  if(bytes.byteLength<100000)throw new Error("Pose model download was incomplete.");
  status("Initialising pose detection…");
- landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:.55,minPosePresenceConfidence:.55,minTrackingConfidence:.55}),45000,"Pose model initialisation");
+ landmarker=await timeout(PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetBuffer:bytes,delegate:"CPU"},runningMode:"VIDEO",numPoses:5,minPoseDetectionConfidence:.55,minPosePresenceConfidence:.55,minTrackingConfidence:.55}),45000,"Pose model initialisation");
  return landmarker;
 }
 function drawRow(row){
@@ -98,7 +98,11 @@ async function analyze(){
    ax.drawImage(video,0,0,ac.width,ac.height);
    const timestamp=Math.max(performance.now(),lastTimestamp+1);lastTimestamp=timestamp;
    const detection=model.detectForVideo(ac,timestamp);
-   if(detection.landmarks?.length)rows.push(frameRow(detection.landmarks[0],t));
+   const poses=detection.landmarks||[];
+   if(poses.length>1){
+    throw new Error("Multiple people detected at "+clock(t)+". SquatIQ stopped rather than analyse the wrong person. Crop the video so only the target lifter is visible, then upload it again.");
+   }
+   if(poses.length===1)rows.push(frameRow(poses[0],t));
    frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
    status("Analysing "+frame+" of "+total+" sampled frames…");
    await new Promise(r=>setTimeout(r,0));
