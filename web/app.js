@@ -58,13 +58,19 @@ function findings(){
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
  const items=[
- ["Tracking quality",valid.length>=Math.max(5,rows.length*.5)?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
+ ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence is the average visibility of this selected landmark chain, not a guarantee that the correct person was tracked."],
  ["Repetition count",rep.status.toUpperCase(),rep.reason],
  ["Squat depth","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ001")?.reason||depth.reason,"SQ001"],
  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
  ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is not a calibrated measurement and is not a depth verdict.":"No reliable knee-angle estimate was available.","SQ002"]
  ];
- if(rep.candidates.length)items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
+ if(rep.candidates.length){
+  items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
+  rep.candidates.forEach((candidate,i)=>{
+   const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
+   items.push(["Rep "+(i+1)+" evidence · "+clock(candidate.bottomTime),"CANDIDATE","Candidate bottom frame at "+clock(candidate.bottomTime)+". Knee angle estimate: "+(Number.isFinite(nearest.kneeAngle)?nearest.kneeAngle+"° (2D only)":"unavailable")+". Depth: cannot assess because the hip-crease apex and top of patella are not identified by the pose model.","SQ001"]);
+  });
+}
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
  $("poseStatus").textContent="ANALYSIS COMPLETE";
 }
@@ -77,7 +83,7 @@ async function analyze(){
   if(video.readyState<2)await timeout(new Promise((res,rej)=>{video.addEventListener("loadeddata",res,{once:true});video.addEventListener("error",()=>rej(new Error("Browser could not decode this video.")),{once:true});}),15000,"Video decoding");
   const duration=video.duration;if(!Number.isFinite(duration)||duration<=0)throw new Error("Video duration could not be read.");
   if(duration>45)throw new Error("For this beta, videos must be 45 seconds or shorter. Trim the clip and retry.");
-  const fps=3,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
+  const fps=6,step=1/fps,total=Math.ceil(duration*fps),ac=document.createElement("canvas"),ax=ac.getContext("2d");
   const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));ac.width=Math.round(video.videoWidth*scale);ac.height=Math.round(video.videoHeight*scale);
   if(!ac.width||!ac.height)throw new Error("Video dimensions are unavailable.");
   let frame=0,lastTimestamp=0;
