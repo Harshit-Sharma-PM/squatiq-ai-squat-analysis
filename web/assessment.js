@@ -25,7 +25,7 @@ export function validateSquatPattern(rows, rep){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.time)&&Number.isFinite(r.kneeAngle));
   const checks=rep.reps.map(cycle=>{
     const window=valid.filter(r=>r.time>=cycle.startTime-.8&&r.time<=cycle.endTime);
-    const bottom=window.reduce((best,r)=>Math.abs(r.time-cycle.bottomTime)<Math.abs(best.time-cycle.bottomTime)?r:best,null);
+    const bottom=window.reduce((best,r)=>!best||Math.abs(r.time-cycle.bottomTime)<Math.abs(best.time-cycle.bottomTime)?r:best,null);
     const topAngle=window.length?Math.max(...window.map(r=>r.kneeAngle)):null;
     const bottomAngle=bottom?.kneeAngle??null;
     const flexion=Number.isFinite(topAngle)&&Number.isFinite(bottomAngle)?topAngle-bottomAngle:null;
