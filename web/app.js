@@ -164,10 +164,10 @@ function findings(){
   const pts=nearest?.landmarks||[];
   const shoulder=pts[nearest?.ids?.[0]],hip=pts[nearest?.ids?.[1]];
   const torsoAngle=shoulder&&hip?Math.round(Math.atan2(Math.abs(shoulder.x-hip.x),Math.max(.0001,Math.abs(shoulder.y-hip.y)))*180/Math.PI):null;
-  return {rep:i+1,bottomTime:candidate.bottomTime,kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
+  return {rep:i+1,bottomTime:candidate.bottomTime,boundaryStart:Boolean(candidate.boundaryStart),kneeAngle:nearest?.kneeAngle??null,torsoAngle2D:torsoAngle,confidence:candidate.confidence,depthStatus:"cannot_assess",barPathStatus:"cannot_assess",torsoStatus:torsoAngle===null?"cannot_assess":"informational_2d_estimate"};
  });
  if(repEvidence.length){
-  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Candidate "+x.rep+": "+clockExact(x.bottomTime)).join(" · ")+" — these are not confirmed repetitions; review each timestamp against the video."]);
+  items.push(["Candidate bottom positions","REVIEW",repEvidence.map(x=>"Candidate "+x.rep+": "+clockExact(x.bottomTime)+(x.boundaryStart?" (clip starts at bottom; descent not visible)":"")).join(" · ")+" — these are not confirmed repetitions; review each timestamp against the video."]);
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
