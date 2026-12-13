@@ -20,3 +20,13 @@
 .coach-error{color:#f2c879}
 @media(max-width:850px){.findings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.findings{grid-template-columns:1fr}.coach-panel{padding:14px}}
+
+/* Results occupy the full content width; cards no longer inherit the narrow snapshot column. */
+.results-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.85fr);gap:18px;align-items:start;margin-top:18px}
+.results-layout>.panel{min-width:0}
+.results-layout .findings{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.results-layout .finding{min-width:0;overflow-wrap:anywhere}
+.results-layout .finding p{font-size:11px;line-height:1.6}
+.results-layout .finding-title{font-size:12px}
+@media(max-width:850px){.results-layout{grid-template-columns:1fr}.results-layout .findings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.results-layout .findings{grid-template-columns:1fr}}
