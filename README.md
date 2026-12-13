@@ -37,10 +37,11 @@ streamlit run app/main.py
 - Side-view oriented knee angle estimate from 2D pose landmarks.
 - Candidate repetition count using a simple hip-position state machine.
 - Pose overlay and explanatory technique notes.
-- No LLM integration. No AI-generated coaching verdicts.
+- Deterministic measurements, candidate reps and evidence statuses remain authoritative.
+- A separate Cloudflare Workers AI endpoint rewrites only the supplied evidence into plain language; it cannot change measurements, rep counts or cannot-assess statuses.
 
 Knee angle is not a calibrated biomechanical measurement. Camera angle, occlusion, body orientation and landmark error affect estimates. Rep counting is heuristic and requires visual confirmation. This is an experimental product prototype, not medical advice, competition judging or a substitute for a qualified coach.
 
 ## Privacy and external assets
 
-The browser app has no video upload endpoint or analytics SDK. It loads the pose runtime and model from public CDNs when analysis starts, so an internet connection is needed. The selected video is processed in the browser.
+The browser app has no video upload endpoint or analytics SDK. It loads the pose runtime and model from public CDNs when analysis starts, so an internet connection is needed. The selected video is processed in the browser. When the user requests analysis, only derived numeric metrics and deterministic findings are sent to the Cloudflare Worker AI endpoint for wording; the video and frames are not sent.
