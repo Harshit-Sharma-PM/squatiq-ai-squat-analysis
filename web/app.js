@@ -64,7 +64,7 @@ function findings(){
  ["Bar path","CANNOT ASSESS",skill?.criteria?.find(c=>c.id==="SQ003")?.rule||bar.reason,"SQ003"],
  ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. This is an experimental measurement, not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],\n ["Torso inclination","CANNOT ASSESS","The current prototype does not calculate a validated shoulder-to-hip torso angle.","SQ002"]
  ];
- if(rep.candidates.length){
+ ["Torso inclination","CANNOT ASSESS","The current prototype does not calculate a validated shoulder-to-hip torso angle.","SQ002"],\n ...(["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].map(id=>{const x=skill?.criteria?.find(v=>v.id===id);return x?[x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]:null;}).filter(Boolean))\n ];\n if(rep.candidates.length){
   items.push(["Candidate bottom positions","REVIEW",rep.candidates.map((c,i)=>"Rep "+(i+1)+": "+clock(c.bottomTime)).join(" · ")+" — verify against the video."]);
   rep.candidates.forEach((candidate,i)=>{
    const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
