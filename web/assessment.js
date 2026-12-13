@@ -28,8 +28,8 @@ export function classifyBarPath(){
 /* Conservative cycle detector: require a prominent bottom with meaningful
  * standing-position evidence on both sides. A three-sample moving average
  * suppresses isolated landmark jitter while retaining faster repetitions.
- * Clip-boundary fragments are excluded. Results are candidate evidence only;
- * ambiguous movement is not promoted into an extra repetition. */
+ * A boundary-start candidate is allowed only if the clip starts at a clear
+ * bottom-like peak followed by a full return toward standing. */
 export function detectRepetitions(rows){
   const valid=rows.filter(r=>r.valid&&Number.isFinite(r.relativeHip)).sort((a,b)=>a.time-b.time);
   if(valid.length<12)return {count:0,candidates:[],status:"inconclusive",reason:"Too few reliable pose samples to identify complete squat cycles."};
@@ -48,6 +48,17 @@ export function detectRepetitions(rows){
   const edgeGuard=Math.max(0.25,2.5*sampleInterval);
   const window=1.6;
   const candidates=[];
+
+  // Preserve a boundary-start bottom only when a clear descent-to-standing
+  // transition is visible after the first frame; otherwise ignore fragments.
+  if(values[0]>values[1]){
+    let rightMin=Infinity;
+    for(let j=1;j<values.length&&times[j]-times[0]<=window;j++)rightMin=Math.min(rightMin,values[j]);
+    if(Number.isFinite(rightMin)&&values[0]-rightMin>=minProminence){
+      candidates.push({bottomTime:times[0],confidence:valid[0].confidence,prominence:values[0]-rightMin,boundary:true});
+    }
+  }
+
   for(let i=1;i<values.length-1;i++){
     if(!(values[i]>=values[i-1]&&values[i]>values[i+1]))continue;
     const t=times[i];
@@ -66,8 +77,8 @@ export function detectRepetitions(rows){
     }
     candidates.push(candidate);
   }
-  const clean=candidates.map(({bottomTime,confidence})=>({bottomTime,confidence}));
+  const clean=candidates.map(({bottomTime,confidence,boundary})=>({bottomTime,confidence,...(boundary?{boundaryStart:true}:{})}));
   return clean.length
-    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions passed conservative smoothing, prominence and full-cycle checks. These remain unconfirmed candidates: review each timestamp against the video. Ambiguous or shallow repetitions may be omitted rather than counted from tracking noise."}
+    ?{count:clean.length,candidates:clean,status:"candidate",reason:"Candidate bottom positions passed conservative smoothing, prominence and movement-return checks. These remain unconfirmed candidates: review each timestamp against the video. Ambiguous or shallow repetitions may be omitted rather than counted from tracking noise."}
     :{count:0,candidates:[],status:"inconclusive",reason:"No complete squat cycles passed the conservative movement and tracking-noise checks. Review the clip boundaries and framing; the app will not count an ambiguous hip-motion fluctuation as a repetition."};
 }
