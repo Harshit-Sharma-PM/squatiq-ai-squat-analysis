@@ -170,8 +170,10 @@ function findings(){
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
-   const evidence="Bottom candidate at "+clock(x.bottomTime)+". Knee angle: "+angleText+". Torso inclination: "+torsoText+". Depth and bar path cannot be assessed with current landmarks.";
-   items.push(["Rep "+x.rep+" · "+clock(x.bottomTime),"CANDIDATE",evidence,"SQ001"]);
+   items.push(["Rep "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clock(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
+   items.push(["Rep "+x.rep+" · Bar path","CANNOT ASSESS","At "+clock(x.bottomTime)+": the barbell and midfoot reference points are not independently tracked, so bar-over-midfoot cannot be checked.","SQ003"]);
+   items.push(["Rep "+x.rep+" · Torso inclination","2D ESTIMATE ONLY","At "+clock(x.bottomTime)+": shoulder-to-hip inclination is approximately "+torsoText+". The reference provides no numeric pass/fail threshold for this angle.","SQ002"]);
+   items.push(["Rep "+x.rep+" · Knee angle","2D ESTIMATE", "At "+clock(x.bottomTime)+": knee angle is "+angleText+". This is an image-space estimate, not a document-defined pass/fail criterion."]);
   });
  }
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
