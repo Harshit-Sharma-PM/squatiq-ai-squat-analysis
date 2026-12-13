@@ -22,7 +22,14 @@ test("detects five repetitions with varying depth",()=>{
   assert.deepEqual(result.candidates.map(x=>Math.round(x.bottomTime*10)/10),[1.5,5.2,7.2,9.2,12]);
 });
 
-test("does not invent reps from a stationary clip",()=>{
+
+test("detects five faster repetitions with different depths",()=>{
+  const rows=makeRows([1.0,2.1,3.2,4.3,5.4],[.34,.40,.31,.38,.35],7.2,10);
+  const result=detectRepetitions(rows);
+  assert.equal(result.count,5);
+  assert.equal(result.status,"candidate");
+});
+\ntest("does not invent reps from a stationary clip",()=>{
   const rows=Array.from({length:90},(_,i)=>({time:i/6,relativeHip:.3,valid:true,confidence:.9}));
   assert.equal(detectRepetitions(rows).count,0);
 });
