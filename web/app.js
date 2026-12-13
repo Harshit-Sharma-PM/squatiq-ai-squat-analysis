@@ -1,3 +1,4 @@
+import { renderCoachFeedback } from "./llm-feedback.js";
 import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 import { average, selectSide, jointAngle, detectRepetitions, classifyDepth, classifyBarPath } from "./assessment.js";
 
@@ -163,6 +164,8 @@ function findings(){
   });
  }
  $("findings").innerHTML=items.map(([t,tag,p,id])=>'<article class="finding"><div class="finding-top"><span class="finding-title">'+t+'</span><span class="finding-tag">'+tag+'</span></div><p>'+p+'</p>'+(id?'<small class="source-note">'+sourceLabel(id)+'</small>':'')+'</article>').join("");
+ const minimumAngle=angles.length?Math.min(...angles):null;
+ renderCoachFeedback({repCount:rep.count,repetitionStatus:rep.status,repetitionNote:rep.reason,minKneeAngle:minimumAngle,confidence:avg,validFrames:valid.length,totalFrames:rows.length,findings:items.slice(0,14).map(([name,status,evidence])=>({name,status,evidence}))});
  $("poseStatus").textContent="ANALYSIS COMPLETE";
 }
 async function analyze(){
