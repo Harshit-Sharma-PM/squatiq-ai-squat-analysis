@@ -1,13 +1,13 @@
 import { renderCoachFeedback } from "./llm-feedback.js";
 import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
-import { average, selectSide, jointAngle, detectRepetitions, classifyDepth, classifyBarPath } from "./assessment.js";
+import { average, selectSide, jointAngle, detectRepetitions, criterionEvidence, skillSourceLabel } from "./assessment.js";
 
 const $=id=>document.getElementById(id);
 const input=$("videoInput"),video=$("video"),canvas=$("overlay"),ctx=canvas.getContext("2d"),stage=$("stage");
 const analyzeBtn=$("analyzeBtn"),resetBtn=$("resetBtn");
 let videoUrl=null,landmarker=null,busy=false,rows=[],lastDrawn=-1,skill=null,selectedPerson=null;
 const skillReady=fetch("./skill.json").then(r=>{if(!r.ok)throw new Error("Assessment skill unavailable");return r.json();}).then(data=>{skill=data;return data;});
-function sourceLabel(id){const c=skill?.criteria?.find(x=>x.id===id);return c?"Reference page(s): "+c.source_pages.join(", "):"Reference source unavailable";}
+function sourceLabel(id){return skillSourceLabel(skill,id);}
 
 const CONNECTIONS=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[29,31],[28,30],[30,32]];
 function status(s){$("statusLine").textContent=s;}
@@ -145,7 +145,7 @@ function findings(){
  $("repCount").innerHTML=rep.count+'<small> candidate reps</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
- const criteria=id=>skill?.criteria?.find(x=>x.id===id);
+ const criteria=id=>skill?.criteria?.find(x=>x.id===id);\n const depthRule=criterionEvidence(skill,"SQ001"),barRule=criterionEvidence(skill,"SQ003"),torsoRule=criterionEvidence(skill,"SQ002");
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence measures landmark visibility, not identity certainty."],
