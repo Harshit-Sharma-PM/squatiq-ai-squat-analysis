@@ -79,7 +79,8 @@ NON-NEGOTIABLE RULES:
 - When a criterion is cannot assess, explain what specific view or landmark is missing and avoid suggesting a verdict.
 - Use everyday language, short sentences, and a calm encouraging tone.
 - Return ONLY valid JSON with this exact shape:
-{"headline":"short neutral headline","summary":"2-3 plain-language sentences","observed":["up to 2 factual observations"],"focus":["up to 2 cautious next steps grounded in assessed evidence"],"limitations":"one short sentence explaining key uncertainty"}.
+{"headline":"short neutral headline","summary":"2-3 plain-language sentences","observed":["up to 2 factual observations"],"focus":["up to 2 cautious next steps grounded in assessed evidence"],"perRepFeedback":[{"rep":1,"note":"one short explanation tied only to this rep's supplied timestamp and evidence"}],"limitations":"one short sentence explaining key uncertainty"}.
+- perRepFeedback must contain one entry for each supplied perRepetitionEvidence item, use its exact rep number, and never add or remove a rep.
 - Every statement must be traceable to the evidence below. If there is no safe focus area, return an empty focus array.
 
 DETERMINISTIC EVIDENCE:
@@ -115,7 +116,11 @@ ${JSON.stringify(evidence)}`;
         summary: cleanText(parsed.summary, 500),
         observed: Array.isArray(parsed.observed) ? parsed.observed.slice(0, 2).map(x => cleanText(x, 180)) : [],
         focus: Array.isArray(parsed.focus) ? parsed.focus.slice(0, 2).map(x => cleanText(x, 180)) : [],
-        limitations: cleanText(parsed.limitations, 220)
+        limitations: cleanText(parsed.limitations, 220),
+        perRepFeedback: Array.isArray(parsed.perRepFeedback) ? parsed.perRepFeedback.slice(0, 20).map(item => ({
+          rep: Number.isInteger(item?.rep) ? item.rep : null,
+          note: cleanText(item?.note, 220)
+        })).filter(item => item.rep !== null && item.note) : []
       };
       if (!output.summary || !output.limitations || !output.headline || !Array.isArray(output.observed) || !Array.isArray(output.focus)) throw new Error("Incomplete explanation.");
       return json({ feedback: output, model: MODEL });
