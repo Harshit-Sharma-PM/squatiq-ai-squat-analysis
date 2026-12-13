@@ -41,7 +41,7 @@ export async function renderCoachFeedback(payload) {
       for (const item of f.perRepFeedback.slice(0, 20)) {
         if (!Number.isInteger(item.rep) || typeof item.note !== "string") continue;
         const li = document.createElement("li");
-        li.textContent = "Rep " + item.rep + ": " + item.note.replace(/candidate bottom position/gi,"bottom of the squat").replace(/candidate position/gi,"bottom position");
+        li.textContent = "Rep " + item.rep + ": " + item.note.replace(/candidate bottom position/gi,"bottom of the squat").replace(/candidate position/gi,"bottom position").replace(/candidate\\s*(\\d+)/gi,"Rep $1");
         repList.append(li);
       }
       if (repList.children.length) {
