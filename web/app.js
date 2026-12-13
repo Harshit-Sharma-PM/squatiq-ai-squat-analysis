@@ -165,7 +165,7 @@ function findings(){
   const x=criteria(id);if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
  });
  const repEvidence=rep.reps.map((candidate,i)=>{
-  const nearest=valid.reduce((best,row)=>Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,valid[0]);
+  const nearest=valid.reduce((best,row)=>!best||Math.abs(row.time-candidate.bottomTime)<Math.abs(best.time-candidate.bottomTime)?row:best,null);
   const pts=nearest?.landmarks||[];
   const shoulder=pts[nearest?.ids?.[0]],hip=pts[nearest?.ids?.[1]];
   const torsoAngle=shoulder&&hip?Math.round(Math.atan2(Math.abs(shoulder.x-hip.x),Math.max(.0001,Math.abs(shoulder.y-hip.y)))*180/Math.PI):null;
