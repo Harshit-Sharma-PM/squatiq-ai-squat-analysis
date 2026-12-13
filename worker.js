@@ -79,8 +79,11 @@ ${JSON.stringify(evidence)}`;
         max_tokens: 420,
         temperature: 0.15
       });
-      const raw = typeof result?.response === "string" ? result.response :
-        typeof result?.generated_text === "string" ? result.generated_text : "";
+      const raw = typeof result === "string" ? result :
+        typeof result?.response === "string" ? result.response :
+        typeof result?.generated_text === "string" ? result.generated_text :
+        typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content :
+        typeof result?.result?.response === "string" ? result.result.response : "";
       const start = raw.indexOf("{");
       const end = raw.lastIndexOf("}");
       if (start < 0 || end <= start) throw new Error("Model did not return JSON.");
@@ -95,7 +98,8 @@ ${JSON.stringify(evidence)}`;
       if (!output.summary || !output.limitations) throw new Error("Incomplete explanation.");
       return json({ feedback: output, model: MODEL });
     } catch (error) {
-      return json({ error: "The explanation service is temporarily unavailable. Your deterministic assessment is unchanged." }, 502);
+      console.error("SquatIQ Workers AI inference failed:", error);
+      return json({ error: "AI explanation failed: " + cleanText(error?.message || "Unknown Workers AI error.", 180) + ". Your deterministic assessment is unchanged." }, 502);
     }
   }
 };
