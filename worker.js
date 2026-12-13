@@ -124,6 +124,10 @@ ${JSON.stringify(evidence)}`;
         })).filter(item => item.rep !== null && allowedRepNumbers.has(item.rep) && item.note) : []
       };
       if (!output.summary || !output.limitations || !output.headline || !Array.isArray(output.observed) || !Array.isArray(output.focus)) throw new Error("Incomplete explanation.");
+      if (output.perRepFeedback.length !== repetitions.length ||
+          output.perRepFeedback.some((item, index) => item.rep !== repetitions[index].rep)) {
+        throw new Error("AI response did not explain every supplied repetition in order. Please retry; deterministic findings are unchanged.");
+      }
       return json({ feedback: output, model: MODEL });
     } catch (error) {
       console.error("SquatIQ Workers AI inference failed:", error);
