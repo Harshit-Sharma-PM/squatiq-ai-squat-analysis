@@ -62,7 +62,8 @@ function drawCandidates(poses){
   const sig=personSignature(landmarks);if(sig){ctx.font="bold "+Math.max(18,w/28)+"px sans-serif";ctx.fillText(String(i+1),sig.x*w,sig.y*h);}
  });
 }
-function choosePerson(poses,title="More than one person detected",help="The pose model detects bodies, not who is holding the barbell. Select the lifter shown in the video."){
+function choosePerson(poses,title="More than one person detected",help="The pose model detects bodies, not who is holding the barbell. Select the lifter shown in the video.",forceConfirm=false){
+ if(poses.length===1&&!forceConfirm)return 0;
  drawCandidates(poses);
  const picker=$("personPicker");picker.hidden=false;
  picker.innerHTML='<div class="picker-title">'+title+'</div><div class="picker-options">'+poses.map((_,i)=>'<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+'</button>').join("")+'</div><p class="picker-help">'+help+'</p>';
@@ -148,7 +149,7 @@ async function analyze(){
     if(!match){
      status("Target identity needs confirmation at "+clock(t)+". Pausing so another person's movement is not mixed into this analysis.");
      video.currentTime=t;
-     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"Tracking confidence dropped. The app will not guess. Select the same squat performer to resume; if the correct person is not visible, cancel by refreshing the page.");
+     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"Tracking confidence dropped. The app will not guess. Select the same squat performer to resume; if the correct person is not visible, cancel by refreshing the page.",true);
      identity=personSignature(poses[targetIndex]);
      if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks to resume tracking.");
     }else{
