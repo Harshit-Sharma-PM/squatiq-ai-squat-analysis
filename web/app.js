@@ -57,18 +57,28 @@ function drawCandidates(poses){
  canvas.width=w;canvas.height=h;canvas.style.width=dw+"px";canvas.style.height=dh+"px";canvas.style.left=((sw-dw)/2)+"px";canvas.style.top=((sh-dh)/2)+"px";
  ctx.clearRect(0,0,w,h);
  poses.forEach((landmarks,i)=>{
-  ctx.strokeStyle=["#b7f36b","#65d8ff","#ffca68","#d9a0ff","#ff8d8d"][i%5];ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=Math.max(2,w/350);
-  for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if((p.visibility??0)>.45&&(q.visibility??0)>.45){ctx.beginPath();ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(q.x*w,q.y*h);ctx.stroke();}}
-  const sig=personSignature(landmarks);if(sig){ctx.font="bold "+Math.max(18,w/28)+"px sans-serif";ctx.fillText(String(i+1),sig.x*w,sig.y*h);}
+  const color=["#b7f36b","#65d8ff","#ffca68","#d9a0ff","#ff8d8d"][i%5];
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=Math.max(3,w/300);
+  for(const [a,b] of CONNECTIONS){const p=landmarks[a],q=landmarks[b];if(p&&q&&(p.visibility??0)>.4&&(q.visibility??0)>.4){ctx.beginPath();ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(q.x*w,q.y*h);ctx.stroke();}}
+  const visible=landmarks.filter(p=>p&&(p.visibility??0)>.4);
+  if(visible.length){
+   const xs=visible.map(p=>p.x*w),ys=visible.map(p=>p.y*h),pad=Math.max(8,w*.012);
+   const x=Math.max(0,Math.min(...xs)-pad),y=Math.max(0,Math.min(...ys)-pad),right=Math.min(w,Math.max(...xs)+pad),bottom=Math.min(h,Math.max(...ys)+pad);
+   ctx.lineWidth=Math.max(2,w/500);ctx.strokeRect(x,y,right-x,bottom-y);
+   const label="PERSON "+(i+1);ctx.font="bold "+Math.max(15,w/42)+"px sans-serif";
+   const tw=ctx.measureText(label).width+18,th=Math.max(26,w/32),ly=Math.max(0,y-th);
+   ctx.fillStyle=color;ctx.fillRect(x,ly,tw,th);ctx.fillStyle="#101512";ctx.fillText(label,x+9,ly+th*.7);
+  }
  });
 }
-function choosePerson(poses,title="More than one person detected",help="The pose model detects bodies, not who is holding the barbell. Select the lifter shown in the video.",forceConfirm=false){
+function choosePerson(poses,title="More than one person detected",help="The numbered outlines on the video match the choices below. Select the person performing the squat.",forceConfirm=false){
  if(poses.length===1&&!forceConfirm)return 0;
  drawCandidates(poses);
  const picker=$("personPicker");picker.hidden=false;
- picker.innerHTML='<div class="picker-title">'+title+'</div><div class="picker-options">'+poses.map((_,i)=>'<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+'</button>').join("")+'</div><p class="picker-help">'+help+'</p>';
+ picker.innerHTML='<div class="picker-title">'+title+'</div><div class="picker-options">'+poses.map((landmarks,i)=>{const s=personSignature(landmarks);const place=s?(s.x<.38?"left":s.x>.62?"right":"centre"):"position unclear";return '<button type="button" class="button secondary person-choice" data-person="'+i+'">Person '+(i+1)+' · '+place+'</button>';}).join("")+'<button type="button" class="button secondary person-choice" data-cancel="true">Cancel analysis</button></div><p class="picker-help">'+help+' The coloured outline and PERSON label identify each choice. The app will not switch people silently.</p>';
  return new Promise(resolve=>{
   picker.querySelectorAll("[data-person]").forEach(btn=>btn.addEventListener("click",()=>{picker.hidden=true;resolve(Number(btn.dataset.person));},{once:true}));
+  picker.querySelector("[data-cancel]")?.addEventListener("click",()=>{picker.hidden=true;resolve(null);},{once:true});
  });
 }
 function matchPerson(poses,reference){
@@ -78,10 +88,11 @@ function matchPerson(poses,reference){
   const a=c.signature,b=reference;
   const distance=Math.hypot(a.torsoX-b.torsoX,a.torsoY-b.torsoY);
   const ratio=a.scale/b.scale;
-  return {...c,distance,ratio,score:distance+Math.abs(Math.log(ratio))*.08};
- }).filter(c=>c.distance<.22&&c.ratio>.55&&c.ratio<1.8).sort((a,b)=>a.score-b.score);
+  return {...c,distance,ratio,score:distance+Math.abs(Math.log(ratio))*.12};
+ }).filter(c=>c.distance<.42&&c.ratio>.40&&c.ratio<2.5).sort((a,b)=>a.score-b.score);
  if(!scored.length)return null;
- if(scored.length>1&&Math.abs(scored[0].score-scored[1].score)<.025)return null;
+ // Only pause when two plausible people are genuinely close in tracking score.
+ if(scored.length>1&&scored[1].score-scored[0].score<.035)return null;
  return scored[0];
 }
 function frameRow(landmarks,time){
@@ -142,6 +153,7 @@ async function analyze(){
    if(frame===0){
     if(!poses.length)throw new Error("No person was detected in the first sampled frame. Choose a clip where the lifter is clearly visible at the start.");
     targetIndex=await choosePerson(poses);
+    if(targetIndex===null)throw new Error("Analysis cancelled during lifter selection.");
     identity=personSignature(poses[targetIndex]);
     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks. Choose a clearer frame.");
    }else if(poses.length){
@@ -149,7 +161,8 @@ async function analyze(){
     if(!match){
      status("Target identity needs confirmation at "+clock(t)+". Pausing so another person's movement is not mixed into this analysis.");
      video.currentTime=t;
-     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"Tracking confidence dropped. The app will not guess. Select the same squat performer to resume; if the correct person is not visible, cancel by refreshing the page.",true);
+     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"The tracker could not confidently match the original lifter in this frame. Choose the same person to resume, or cancel analysis.",true);
+     if(targetIndex===null)throw new Error("Analysis cancelled during lifter confirmation.");
      identity=personSignature(poses[targetIndex]);
      if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks to resume tracking.");
     }else{
