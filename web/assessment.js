@@ -46,6 +46,18 @@ export function detectRepetitions(rows) {
   const radius=Math.max(4,Math.ceil(1.6/Math.max(interval,.01)));
   const minProminence=Math.max(.035,range*.10);
   const candidates=[];
+  // If the clip opens at the bottom, retain that observed position but mark
+  // it as a boundary candidate because the descent is outside the recording.
+  if(values[0]>=threshold&&values[0]>values[1]){
+    const rightEnd=Math.min(values.length,1+radius);
+    const rightValues=values.slice(1,rightEnd);
+    if(rightValues.length){
+      const rightFloor=Math.min(...rightValues);
+      if(values[0]-rightFloor>=minProminence){
+        candidates.push({bottomTime:times[0],confidence:valid[0].confidence??0,prominence:values[0]-rightFloor,boundaryStart:true});
+      }
+    }
+  }
   let i=1;
   while(i<values.length-1){
     if(values[i]<threshold||values[i]<values[i-1]||values[i]<=values[i+1]){i++;continue;}
