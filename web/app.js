@@ -145,15 +145,16 @@ function findings(){
  $("repCount").innerHTML=rep.count+'<small> candidate reps</small>'; $("repRing").textContent=rep.count;
  $("kneeAngle").innerHTML=angles.length?Math.min(...angles)+'<small>°</small>':'—<small>°</small>';
  $("visibility").innerHTML=valid.length?Math.round(avg*100)+'<small>%</small>':'—<small>%</small>';
- const criteria=id=>skill?.criteria?.find(x=>x.id===id);\n const depthRule=criterionEvidence(skill,"SQ001"),barRule=criterionEvidence(skill,"SQ003"),torsoRule=criterionEvidence(skill,"SQ002");
+ const criteria=id=>skill?.criteria?.find(x=>x.id===id);
+ const depthRule=criterionEvidence(skill,"SQ001"),barRule=criterionEvidence(skill,"SQ003"),torsoRule=criterionEvidence(skill,"SQ002");
  const items=[
   ["Overall assessment","EVIDENCE ONLY","Experimental movement evidence only. No reference-based technique verdict is issued when the required landmarks or measurements are unavailable."],
   ["Tracking quality",valid.length>=rows.length*.9?"GOOD":valid.length>=rows.length*.6?"PARTIAL":"LOW",valid.length+" of "+rows.length+" sampled frames passed hip, knee, ankle and shoulder visibility checks. Confidence measures landmark visibility, not identity certainty."],
   ["Repetition count",rep.status.toUpperCase(),rep.reason],
-  ["Squat depth","CANNOT ASSESS",criteria("SQ001")?.reason||"Required anatomical landmarks are unavailable.","SQ001"],
-  ["Bar path","CANNOT ASSESS",criteria("SQ003")?.rule||"Barbell and midfoot are not independently tracked.","SQ003"],
+  ["Squat depth",depthRule.status.toUpperCase().replaceAll("_"," "),depthRule.reason,"SQ001"],
+  ["Bar path",barRule.status.toUpperCase().replaceAll("_"," "),barRule.reason,"SQ003"],
   ["Knee angle","2D ESTIMATE",angles.length?"Smallest valid side-view estimate: "+Math.min(...angles)+"°. Experimental only; not a document-defined pass/fail criterion.":"No reliable knee-angle estimate was available."],
-  ["Torso inclination","2D ESTIMATE ONLY","A shoulder-to-hip inclination estimate is available per candidate repetition where landmarks are visible. The reference supplies no numeric pass/fail threshold.","SQ002"]
+  ["Torso inclination",torsoRule.status.toUpperCase().replaceAll("_"," "),torsoRule.reason,"SQ002"]
  ];
  ["SQ004","SQ005","SQ006","SQ007","SQ008","SQ009"].forEach(id=>{
   const x=criteria(id);if(x)items.push([x.name,"CANNOT ASSESS",x.rule||x.reason||"Required evidence is unavailable.",id]);
@@ -170,8 +171,8 @@ function findings(){
   repEvidence.forEach(x=>{
    const angleText=Number.isFinite(x.kneeAngle)?x.kneeAngle+"° (2D estimate)":"unavailable";
    const torsoText=Number.isFinite(x.torsoAngle2D)?x.torsoAngle2D+"° from vertical (2D estimate; no pass/fail threshold)":"unavailable";
-   items.push(["Rep "+x.rep+" · Squat depth","CANNOT ASSESS","At "+clock(x.bottomTime)+": the required hip-crease apex and top of the patella are not identified by the current pose model.","SQ001"]);
-   items.push(["Rep "+x.rep+" · Bar path","CANNOT ASSESS","At "+clock(x.bottomTime)+": the barbell and midfoot reference points are not independently tracked, so bar-over-midfoot cannot be checked.","SQ003"]);
+   items.push(["Rep "+x.rep+" · Squat depth",depthRule.status.toUpperCase().replaceAll("_"," "),"At "+clock(x.bottomTime)+": "+depthRule.reason,"SQ001"]);
+   items.push(["Rep "+x.rep+" · Bar path",barRule.status.toUpperCase().replaceAll("_"," "),"At "+clock(x.bottomTime)+": "+barRule.reason,"SQ003"]);
    items.push(["Rep "+x.rep+" · Torso inclination","2D ESTIMATE ONLY","At "+clock(x.bottomTime)+": shoulder-to-hip inclination is approximately "+torsoText+". The reference provides no numeric pass/fail threshold for this angle.","SQ002"]);
    items.push(["Rep "+x.rep+" · Knee angle","2D ESTIMATE", "At "+clock(x.bottomTime)+": knee angle is "+angleText+". This is an image-space estimate, not a document-defined pass/fail criterion."]);
   });
