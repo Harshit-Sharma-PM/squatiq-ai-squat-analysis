@@ -12,6 +12,7 @@ function cleanText(value, max = 500) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/health" && request.method === "GET") return json({ ok: true, aiConfigured: Boolean(env.AI), model: MODEL });
     if (url.pathname !== "/api/feedback") return env.ASSETS.fetch(request);
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
     if (!env.AI) return json({ error: "The AI service is not configured yet." }, 503);
@@ -96,7 +97,7 @@ ${JSON.stringify(evidence)}`;
         focus: Array.isArray(parsed.focus) ? parsed.focus.slice(0, 2).map(x => cleanText(x, 180)) : [],
         limitations: cleanText(parsed.limitations, 220)
       };
-      if (!output.summary || !output.limitations) throw new Error("Incomplete explanation.");
+      if (!output.summary || !output.limitations || !output.headline || !Array.isArray(output.observed) || !Array.isArray(output.focus)) throw new Error("Incomplete explanation.");
       return json({ feedback: output, model: MODEL });
     } catch (error) {
       console.error("SquatIQ Workers AI inference failed:", error);
