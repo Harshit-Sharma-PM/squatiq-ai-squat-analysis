@@ -109,17 +109,23 @@ function choosePerson(poses,title="More than one person detected",help="The numb
  });
 }
 function matchPerson(poses,reference){
- const candidates=poses.map((landmarks,index)=>({index,signature:personSignature(landmarks)})).filter(x=>x.signature);
+ const candidates=poses.map((landmarks,index)=>({index,signature:personSignature(landmarks),box:poseBox(landmarks)})).filter(x=>x.signature&&x.box);
  if(!candidates.length)return null;
+ // Preserve identity using horizontal position and body scale. Torso height changes
+ // substantially during a squat, so it must not dominate identity matching.
  const scored=candidates.map(c=>{
   const a=c.signature,b=reference;
-  const distance=Math.hypot(a.torsoX-b.torsoX,a.torsoY-b.torsoY);
+  const dx=Math.abs(a.torsoX-b.torsoX);
+  const dy=Math.abs(a.torsoY-b.torsoY);
   const ratio=a.scale/b.scale;
-  return {...c,distance,ratio,score:distance+Math.abs(Math.log(ratio))*.12};
- }).filter(c=>c.distance<.42&&c.ratio>.40&&c.ratio<2.5).sort((a,b)=>a.score-b.score);
+  const scalePenalty=Math.abs(Math.log(ratio));
+  return {...c,score:dx*1.7+dy*.25+scalePenalty*.10,dx,dy,ratio};
+ }).filter(c=>c.dx<.32&&c.dy<.62&&c.ratio>.30&&c.ratio<3.2)
+   .sort((a,b)=>a.score-b.score);
  if(!scored.length)return null;
- // Only pause when two plausible people are genuinely close in tracking score.
- if(scored.length>1&&scored[1].score-scored[0].score<.035)return null;
+ // Do not repeatedly prompt the user when detections overlap or confidence is close.
+ // The caller skips an ambiguous frame rather than switching identities.
+ if(scored.length>1&&scored[1].score-scored[0].score<.018)return null;
  return scored[0];
 }
 function frameRow(landmarks,time){
@@ -187,16 +193,25 @@ async function analyze(){
    }else if(poses.length){
     const match=matchPerson(poses,identity);
     if(!match){
-     if(poses.length===1)throw new Error("The selected lifter could not be matched at "+clock(t)+". Only a different or uncertain pose remains, so analysis stopped rather than switching to another person.");
-     status("Multiple people are plausible at "+clock(t)+". Confirm the original lifter to avoid mixing movement.");
-     video.currentTime=t;
-     targetIndex=await choosePerson(poses,"Confirm the lifter at "+clock(t),"The tracker found multiple distinct candidates and cannot safely identify the original lifter. Choose the same person to resume, or cancel analysis.");
-     if(targetIndex===null)throw new Error("Analysis cancelled during lifter confirmation.");
-     identity=personSignature(poses[targetIndex]);
-     if(!identity)throw new Error("The selected person does not have enough visible shoulder and hip landmarks to resume tracking.");
-    }else{
-     targetIndex=match.index;identity=match.signature;
+     // Never ask for a new identity mid-video. A temporary ambiguous detection
+     // is safer to skip than to risk analysing a bystander.
+     missedFrames++;
+     status("Original lifter not confidently matched at "+clock(t)+" · skipping frame "+missedFrames+"/10…");
+     frame++;$("progressBar").style.width=Math.round(frame/total*100)+"%";$("frameClock").textContent=clock(t);
+     if(missedFrames>10)throw new Error("The original lifter could not be tracked confidently for 10 consecutive samples near "+clock(t)+". Analysis stopped to avoid mixing another person's movement. Try a tighter crop with the lifter centred.");
+     await new Promise(r=>setTimeout(r,0));
+     continue;
     }
+    targetIndex=match.index;
+    // Smooth identity reference so a single noisy pose cannot pull tracking
+    // toward a background person.
+    identity={
+     x:match.signature.x*.25+identity.x*.75,
+     y:match.signature.y*.25+identity.y*.75,
+     scale:match.signature.scale*.25+identity.scale*.75,
+     torsoX:match.signature.torsoX*.25+identity.torsoX*.75,
+     torsoY:match.signature.torsoY*.25+identity.torsoY*.75
+    };
     missedFrames=0;
    }else{
     missedFrames++;
