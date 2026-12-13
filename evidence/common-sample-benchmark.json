@@ -1,0 +1,18 @@
+{
+  "benchmark_id": "youtube-common-sample-screen-recording",
+  "source": "User-provided screen recording of the exact YouTube Shorts sample linked on page 1 of the assignment PDF",
+  "file_name": "Screen Recording 2026-12-13 181120.mp4",
+  "duration_seconds": 20,
+  "frame_rate": 30,
+  "resolution": "476x792",
+  "expected_visible_repetitions": 2,
+  "manual_visual_review": {
+    "reviewed_timestamps_seconds": [2, 6, 7.5, 8, 10, 11.5, 12, 14],
+    "bottom_position_windows_seconds": [[7.8, 8.4], [11.8, 12.4]],
+    "standing_between_cycles_observed": true,
+    "notes": "Frame review shows two distinct descents to bottom, each followed by a return toward standing. Timestamps are approximate visual review anchors, not machine-derived ground truth."
+  },
+  "expected_detector_count": 2,
+  "validation_status": "manual-source-review-complete; browser MediaPipe end-to-end rerun still required",
+  "important": "Do not hardcode this expected count into the app. Use this manifest as a regression benchmark for the general detector."
+}
