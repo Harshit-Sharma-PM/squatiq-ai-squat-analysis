@@ -46,10 +46,10 @@ test("broad bottom plateaus are counted once each",()=>{
   }
   assert.equal(detectRepetitions(rows).count,2);
 });
-test("rejects a partial squat already in progress at the clip boundary",()=>{
+test("retains a clip-start bottom position but marks it incomplete",()=>{
   const result=detectRepetitions(makeRows([0.05,3.0],[.4,.4],5,10));
-  assert.equal(result.count,1);
-  assert.ok(result.candidates[0].bottomTime>2.5);
+  assert.equal(result.count,2);
+  assert.equal(result.candidates[0].boundaryStart,true);
 });
 test("rejects a final descent with no observed return toward standing",()=>{
   const result=detectRepetitions(makeRows([3.0,5.8],[.4,.4],6,10));
